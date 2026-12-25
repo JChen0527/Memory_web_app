@@ -15,7 +15,7 @@ body::before{content:'';position:fixed;inset:0 0 auto;height:170px;background:li
 #hint{position:fixed;left:16px;right:16px;text-align:center;pointer-events:none;margin:0;text-shadow:0 1px 12px rgba(20,12,4,.9),0 0 3px rgba(20,12,4,.7)}
 #hint{top:calc(var(--t) + 138px);font-size:21px;transition:opacity .6s}
 #panel{position:fixed;left:50%;translate:-50% 0;bottom:calc(var(--b) + 10px);width:min(520px,calc(100% - 20px));background:var(--glass);border-radius:20px;padding:12px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-#envs{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin-bottom:6px}#envs button[aria-pressed=true]{background:var(--ink);color:var(--brown);font-weight:600}
+#envs,#places{display:flex;gap:6px;margin-bottom:6px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#envs::-webkit-scrollbar,#places::-webkit-scrollbar{display:none}#envs button,#places button{flex:1 0 76px;padding:0 10px}#places{margin-bottom:10px}.locked{opacity:.45}#envs button[aria-pressed=true],#places button[aria-pressed=true]{background:var(--ink);color:var(--brown);font-weight:600}
 .row{display:grid;grid-template-columns:2.4em 1fr 5.4em;gap:10px;align-items:center;font-size:15px;height:44px}.row output{text-align:right;font-variant-numeric:tabular-nums}
 #oTod{text-decoration:underline;text-underline-offset:3px;text-decoration-color:transparent}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}

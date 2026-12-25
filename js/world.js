@@ -1,9 +1,12 @@
 // 三個環境的說法、聲音，與「天數 → 舊度」「時刻 → 光」的換算
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+/* 場景清單：新增場景時在這裡加一筆，並放好 assets/<id>_*.webp 和 js/envs.js 的地形。
+   lock：還沒解鎖時顯示的條件文字。沒有 lock 就是一開始就開放；解鎖紀錄以後由後端給（opened） */
 export const ENVS = [
   { id: 'forest', name: '樹林', kind: 1, stages: ['蒙上水氣', '冒出青苔', '青苔覆蓋', '開出小花'], sound: { rub: [900, .7], amb: [1500, .009], file: 'assets/forest.m4a', vol: .85 } },
   { id: 'city', name: '老家', kind: 0, stages: ['光澤霧了', '開始長鏽', '鏽斑蔓延', '整顆都是鏽'], sound: { rub: [2600, .8], amb: [520, .013], file: 'assets/city.m4a', vol: .8 } },
   { id: 'snow', name: '雪地', kind: 2, stages: ['起了薄霜', '結出冰花', '被冰包住', '埋進雪裡'], sound: { rub: [5200, 2.2], amb: [260, .02] } }];
+export const isOpen = (id, opened = []) => { const e = ENVS.find(x => x.id === id); return !!e && (!e.lock || opened.includes(id)); };
 export const envId = id => id === 'window' ? 'city' : ENVS.some(e => e.id === id) ? id : 'forest'; // window：舊版的「老窗邊」
 export const envOf = id => ENVS.find(e => e.id === envId(id));
 export const FULL = 30; // 幾天後完全變舊

@@ -299,4 +299,5 @@ rep("await DeviceMotionEvent.requestPermission();}catch{}}","return await Device
 import mat; s=mat.apply(s,rep)
 import inside; s=inside.apply(s)
 import seek; s=seek.apply(s)
+import place; s=place.apply(s)
 open('moliang-kit.js','w').write(s)

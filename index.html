@@ -36,8 +36,8 @@
 <section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><p id="inTip"></p><button id="bOut">走出來</button></section>
 
 <section id="shelf" hidden aria-label="收納">
-  <header><div><h2 class="kai">收納</h2><p id="today"></p></div><nav><button id="bPage" class="ghost" hidden>換一批</button><button id="bGet" class="ghost">收到一顆</button></nav></header>
-  <div id="card"><div id="cardInfo" hidden><p id="cName" class="kai"></p><p id="cState"></p><div class="acts"><button id="cOpen" class="gold">拿出來</button><button id="cDel">刪除</button></div></div><div id="cardHome" class="acts"><button id="bNew" class="gold">放一顆新的</button><button id="bClose">回去</button></div></div>
+  <header><div><h2 class="kai" id="shelfT">收納</h2><p id="today"></p></div><nav><button id="bPage" class="ghost" hidden>換一批</button><button id="bGet" class="ghost">收到一顆</button></nav></header>
+  <div id="card"><div id="places" role="group" aria-label="收納的地方"></div><div id="cardInfo" hidden><p id="cName" class="kai"></p><p id="cState"></p><div class="acts"><button id="cOpen" class="gold">拿出來</button><button id="cDel">刪除</button></div></div><div id="cardHome" class="acts"><button id="bNew" class="gold">放一顆新的</button><button id="bClose">回去</button></div></div>
 </section>
 
 <dialog id="dHello"><form id="fHello"><h2 class="kai">怎麼稱呼你？</h2><label for="hName">你的名字</label><input id="hName" maxlength="12" autocomplete="nickname" required>
