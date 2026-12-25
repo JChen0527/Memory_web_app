@@ -29,19 +29,23 @@ async function saveNow() { clearTimeout(saveT); if (!dirty || !cur || guest) ret
 
 /* ---------- 場景切換 ---------- */
 const img = { skin: 'assets/skin.webp', data: 'assets/data.webp' }; for (const e of [...IDS, 'room']) for (const k of ['amb', 'sun', 'pano', 'z', 'map']) img[e + '_' + k] = `assets/${e}_${k}.${k === 'z' || k === 'map' ? 'png' : 'webp'}`;
-async function go(m, msg) { busy = true; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, 220); try { await kit.go(m); mode = m; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
+async function go(m, msg) { busy = true; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, 220); try { await kit.go(m); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
 const ballOpt = b => ({ name: b.name, ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
 function stageBall(b) { cur = b; b.hist = live(b); b.last = Date.now(); prog = maskProg(b.mask); dirty = false; return { ball: ballOpt(b), mask: b.mask, home: b.hist.at(-1).env }; }
 async function openBall(b) { await saveNow(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home); audio.env(envOf(o.home)); }
 function view() {
-  const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = $('panel').hidden = inn || room || !!guest || !!rec; $('guestBar').hidden = inn || room || !guest; if (inn || room) hint(''); ui();
+  const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = $('panel').hidden = inn || room || !!guest || !!rec; $('guestBar').hidden = inn || room || cleaning || !guest; $('clean').hidden = !cleaning; if (cleaning) $('top').hidden = $('panel').hidden = true; if (inn || room) hint(''); ui(); syncNav();
 }
+/* 清潔：球停在畫面中央，球上摸是清潔，球外拖曳是旋轉 */
+let cleaning = false;
+function setClean(v) { if (busy || cleaning === v || !IDS.includes(mode) || (v && rec)) return; cleaning = v; kit.clean(v); hint(''); if (!v) save(); view(); }
+$('bClean').onclick = $('gClean').onclick = () => setClean(true); $('cleanEnd').onclick = () => setClean(false);
 /* 走進球裡 */
 let urls = [];
 const mediaOf = f => new Promise(ok => { const url = typeof f === 'string' ? f : URL.createObjectURL(f), vid = typeof f !== 'string' && f.type.startsWith('video'); if (typeof f !== 'string') urls.push(url); const el = document.createElement(vid ? 'video' : 'img'), end = o => ok(o), T = setTimeout(() => end(null), 8000); if (vid) { el.loop = true; el.playsInline = true; el.muted = true; el.preload = 'auto'; el.onloadeddata = () => { clearTimeout(T); end({ src: el, w: el.videoWidth, h: el.videoHeight, video: 1 }); }; } else el.onload = () => { clearTimeout(T); end({ src: el, w: el.naturalWidth, h: el.naturalHeight }); }; el.onerror = () => { clearTimeout(T); end(null); }; el.src = url; });
 let vids = [];
 async function enter() {
-  if (busy || !cur || mode === 'inside' || mode === 'room') return; if (rec) { stopRec(); return; } busy = true; pull(); await saveNow(); const src = PHOTO[cur.id] ? [PHOTO[cur.id]] : cur.medias.slice(0, 2), md = Promise.all(src.map(mediaOf)), d = dirtOf(cur.hist, prog); audio.chime(); hint('');
+  if (busy || !cur || cleaning || mode === 'inside' || mode === 'room') return; if (rec) { stopRec(); return; } busy = true; pull(); await saveNow(); const src = PHOTO[cur.id] ? [PHOTO[cur.id]] : cur.medias.slice(0, 2), md = Promise.all(src.map(mediaOf)), d = dirtOf(cur.hist, prog); audio.chime(); hint('');
   await new Promise(r => kit.enter(r)); const media = (await md).filter(Boolean); vids = media.filter(m => m.video).map(m => m.src);
   kit.set({ memory: { text: cur.text, date: (cur.date || '').replace(/-/g, '.'), from: cur.from, media }, dirt: d, home: cur.hist.at(-1).env });
   vids.forEach(v => { v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => { }); }); });
@@ -50,7 +54,7 @@ async function enter() {
 async function leave() { if (busy) return; vids.forEach(v => v.pause()); vids = []; const o = { ball: ballOpt(cur), mask: prog >= 1 ? null : cur.mask, home: cur.hist.at(-1).env }; kit.opt.ball = o.ball; kit.opt.mask = o.mask; await go(o.home); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 $('bOut').onclick = leave; $('bEnter').onclick = $('gIn').onclick = enter;
 /* 摸到完全乾淨 */
-function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; audio.chime(); hint('亮了，輕點球走進去'); save(); if (rec) rec.left = Math.min(rec.left, 3); ui(); }
+function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; audio.chime(); setTimeout(() => { setClean(false); hint('亮了，輕點球走進去'); }, 1700); save(); if (rec) rec.left = Math.min(rec.left, 3); ui(); }
 function onKit(ev, v) {
   if (ev === 'done') polished(); else if (ev === 'clean') { if (v < 1) { prog = v; save(); ui(); } } else if (ev === 'rub') { rubV = Math.max(rubV, v); hint(''); } else if (ev === 'enter') enter(); else if (ev === 'pick') pickShelf(v); else if (ev === 'rest') save(); else if (ev === 'land' || ev === 'hit') { audio.thud(v, mode); if (v > 4) navigator.vibrate?.(12); } else if (ev === 'throw' || ev === 'grab') { hint(''); save(); } else if (ev === 'fail') fail();
 }
@@ -61,7 +65,7 @@ let toastT; function toast(t) { hint(''); $('toast').textContent = t; $('toast')
 $('envs').innerHTML = ENVS.map(e => `<button data-e="${e.id}">${e.name}</button>`).join(''); $('nEnv').innerHTML = ENVS.map((e, i) => `<label><input type="radio" name="env" value="${e.id}" ${i ? '' : 'checked'}><span>${e.name}</span></label>`).join('');
 let tod = null; const nowTod = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 function ui() {
-  if (!cur) return; const h = cur.hist.at(-1); $('state').textContent = guest ? '' : prog >= 1 ? envOf(h.env).name + '，亮著' : describe(cur, prog); for (const b of $('envs').children) b.setAttribute('aria-pressed', b.dataset.e === h.env);
+  if (!cur) return; const nothing = prog >= 1 || dirtOf(cur.hist, 0) < .05, pc = nothing ? 100 : Math.min(99, Math.floor(prog * 100)); $('cleanP').value = pc; $('cleanN').textContent = pc + '%'; $('cleanTip').textContent = nothing ? '已經很亮了，拖曳可以旋轉' : '在球上來回摸，球外拖曳可以旋轉'; const h = cur.hist.at(-1); $('state').textContent = guest ? '' : prog >= 1 ? envOf(h.env).name + '，亮著' : describe(cur, prog); for (const b of $('envs').children) b.setAttribute('aria-pressed', b.dataset.e === h.env);
   $('rDays').value = toR(h.days); $('oDays').textContent = dLabel(h.days); $('rDays').setAttribute('aria-valuetext', dLabel(h.days)); const t = tod ?? nowTod(), m = Math.round(t * 60) % 1440; $('rTod').value = t; $('oTod').textContent = tod == null ? '現在' : `${String(m / 60 | 0).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`; kit?.light(lightAt(t));
 }
 $('envs').onclick = async e => { const id = e.target.dataset.e, h = cur.hist.at(-1); if (!id || busy || id === h.env) return; pull(); cur.p = null; if (h.days < 1.5) h.env = id; else { cur.hist = cur.hist.filter(x => x.env !== id); cur.hist.push({ env: id, days: 0 }); cur.hist = cur.hist.slice(-2); } prog = maskProg(cur.mask); kit.opt.ball = ballOpt(cur); kit.opt.mask = cur.mask; dirty = true; await go(id, '正在搬去' + envOf(id).name); audio.env(envOf(id)); save(); if (cur.hist.length > 1) toast('新的會長在舊的上面，拉動「放著」看看'); };
@@ -121,6 +125,22 @@ function pickShelf(i) { sel = i; const b = list[i]; $('cardInfo').hidden = !b; $
 $('bShelf').onclick = openShelf; $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel]) { list[sel].p = null; openBall(list[sel]); } };
 $('cDel').onclick = async () => { const b = list[sel]; if (!b || busy) return; if (!$('cDel').dataset.sure) { $('cDel').dataset.sure = 1; $('cDel').textContent = '確定刪除，無法復原'; return; } balls = balls.filter(q => q !== b); await store.del(b.id); if (!balls.length) { balls = [fresh({ name: '空的球', text: '空的球，也會慢慢變舊' })]; await store.put({ ...balls[0] }); } if (cur === b) { dirty = false; cur = balls.at(-1); } openShelf(); };
 
+/* ---------- 手機的返回鍵：一次退一層，退到底才問要不要離開 ----------
+   歷史紀錄的深度 = 底層(0) + 主畫面(1) + 收納或球裡或清潔(+1) + 對話框(+1) */
+let have = history.state?.ml ?? -1, armed = have > 0, skip = 0; if (have < 0) { history.replaceState({ ml: 0 }, ''); have = 0; }
+const dlg = () => document.querySelector('dialog[open]'), want = () => !armed ? 0 : 1 + (mode === 'inside' || mode === 'room' || cleaning ? 1 : 0) + (dlg() ? 1 : 0);
+function syncNav() { if (busy || skip || !$('leave').hidden) return; const w = want(); while (have < w) history.pushState({ ml: ++have }, ''); if (have > w) { skip = 1; const n = w - have; have = w; history.go(n); } }
+addEventListener('popstate', async e => {
+  if (e.state?.ml == null) return; if (skip) { skip = 0; have = e.state.ml; syncNav(); return; } have = e.state.ml; while (busy) await new Promise(r => setTimeout(r, 80));
+  if (have >= want()) return; if (dlg()) dlg().close(); else if (cleaning) setClean(false); else if (mode === 'inside') await leave(); else if (mode === 'room') await $('bClose').onclick(); else if (rec) stopRec();
+  if (have < 1) { armed = false; $('leave').hidden = false; $('leaveNo').focus(); } else syncNav();
+});
+new MutationObserver(syncNav).observe(document.body, { subtree: true, attributeFilter: ['open'] });
+const arm = () => { if (!armed && $('leave').hidden) { armed = true; syncNav(); } }; addEventListener('click', arm); addEventListener('pointerup', arm);
+$('leaveNo').onclick = () => { $('leave').hidden = true; arm(); };
+$('leaveYes').onclick = () => { saveNow(); window.close(); setTimeout(() => history.back(), 120); setTimeout(() => { if (!document.hidden) { $('leave').hidden = true; toast('瀏覽器不讓網頁自己關閉，請直接關掉這個分頁'); } }, 900); };
+addEventListener('hashchange', () => location.reload());
+
 /* ---------- 開始 ---------- */
 let rubV = 0; setInterval(() => { audio.rub(cur && envOf(cur.hist.at(-1).env), rubV); rubV *= .45; if (rubV < .02) rubV = 0; if (rec) { rec.left -= .1; $('recStop').textContent = '停止錄影，剩 ' + Math.max(0, Math.ceil(rec.left)) + ' 秒'; if (rec.left <= 0) stopRec(); } }, 100);
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden) saveNow(); }); addEventListener('pagehide', saveNow); setInterval(() => { if (tod == null) ui(); }, 60000);
@@ -130,5 +150,5 @@ const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent
   await store.init(); balls = (await store.all()).map(migrate); if (!balls.length) { balls = samples(); for (const b of balls) store.put({ ...b }); }
   const own = balls.filter(b => !b.sample), due = own.filter(b => ageCurve(effDays(b)) > .25).sort((a, b) => effDays(b) - effDays(a))[0], g = readGift(location.hash); let b = due || own.at(-1) || balls.at(-1); if (g) { b = giftBall(g); asGuest(b, null); }
   const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), ...o, on: (ev, v) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v) }); if (!kit) no(new Error('no webgl2')); });
-  mode = o.home; view(); hint(g ? '有人留了一顆球給你' : dirtOf(cur.hist, prog) > .1 ? '用手指慢慢摸，按住可以抓起來丟' : '輕點球走進去，按住可以抓起來丟'); window.__ok = true; window.__ml = { get kit() { return kit; }, get cur() { return cur; }, get mode() { return mode; }, get prog() { return prog; }, set tod(v) { tod = v; ui(); } }; $('load').classList.add('off');
+  mode = o.home; view(); hint(g ? '有人留了一顆球給你' : dirtOf(cur.hist, prog) > .1 ? '拖曳可以丟，按清潔摸亮它' : '輕點球走進去，拖曳可以抓起來丟'); window.__ok = true; window.__ml = { get kit() { return kit; }, get cur() { return cur; }, get mode() { return mode; }, get prog() { return prog; }, set tod(v) { tod = v; ui(); } }; $('load').classList.add('off');
 })().catch(e => { console.error(e); fail(); });

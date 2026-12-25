@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<canvas id="gl" aria-label="記憶球。在球面上來回摸可以摸亮，沿著球的邊緣拖曳可以轉動，按住可以抓起來丟，輕點可以走進球裡。"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+<canvas id="gl" aria-label="記憶球。拖曳可以抓起來丟，輕點可以走進球裡。按清潔之後，在球上摸可以摸亮，在球外拖曳可以旋轉。"></canvas><canvas id="fx" aria-hidden="true"></canvas>
 <div id="load"><p class="kai">摸亮</p><span id="loadmsg">正在把光搬進來</span></div>
 
 <header id="top" hidden>
@@ -25,11 +25,15 @@
     <label class="row"><span>放著</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
     <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label>
   </div>
-  <div class="acts"><button id="bEnter" class="gold">走進回憶</button><button id="bName">名牌</button><button id="bSend">送出</button><button id="bRec">錄影</button><button id="bFold" aria-expanded="true">收起</button></div>
+  <div class="acts"><button id="bClean" class="gold">清潔</button><button id="bEnter" class="gold">走進回憶</button></div>
+  <div class="acts sub"><button id="bName">名牌</button><button id="bSend">送出</button><button id="bRec">錄影</button><button id="bFold" aria-expanded="true">收起</button></div>
 </section>
-<div id="guestBar" hidden><button id="gIn" class="gold">走進回憶</button><button id="gKeep">收下這顆</button><button id="gBack">回送一顆</button><button id="gEnd">結束預覽</button></div>
+<div id="guestBar" hidden><button id="gClean" class="gold">清潔</button><button id="gIn" class="gold">走進回憶</button><button id="gKeep">收下這顆</button><button id="gBack">回送一顆</button><button id="gEnd">結束預覽</button></div>
 
 <button id="recStop" hidden>停止錄影</button>
+
+<section id="clean" hidden aria-label="清潔"><p id="cleanTip"></p><div id="cleanBar"><progress id="cleanP" max="100" value="0" aria-label="清潔進度"></progress><output id="cleanN"></output><button id="cleanEnd">完成</button></div></section>
+<div id="leave" role="alertdialog" aria-labelledby="leaveT" hidden><div><p id="leaveT" class="kai">要離開《摸亮》嗎？</p><div class="acts"><button id="leaveNo">留下</button><button id="leaveYes" class="gold">離開</button></div></div></div>
 
 <section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><button id="bOut">走出來</button></section>
 
