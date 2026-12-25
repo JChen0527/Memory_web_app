@@ -40,7 +40,7 @@
 <section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><p id="inTip"></p><button id="bFoil" class="line" type="button" hidden>預覽閃卡</button><button id="bOut" class="line"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg>返回</button></section>
 
 <section id="shelf" hidden aria-label="所有回憶">
-  <header><div><h2 class="kai" id="shelfT">所有回憶</h2><p id="today"></p></div><button id="bPage" class="pill" hidden>換一批</button></header>
+  <header><div><h2 class="kai" id="shelfT">所有回憶</h2><p id="today"></p></div><div id="shelfNav"><button id="bPage" class="pill" hidden>換一批</button><button id="bCase" class="pill">閃卡</button></div></header>
   <div id="card" class="dock"><button class="tuck round" type="button" aria-label="收起介面"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-down"/></svg></button><div id="cardInfo" hidden><div><p id="cName" class="kai"></p><p id="cState"></p></div><button id="cMore" class="round" aria-label="更多" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-more"/></svg></button><button id="cOpen" class="gold">拿出來</button><button id="cDel" hidden>刪除</button></div><div id="places" role="group" aria-label="回憶放的地方"></div><nav class="tabs"><button id="bNew"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg>添加回憶</button><button id="bClose"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-ball"/></svg>找回記憶</button><button id="bGet"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-in"/></svg>共享記憶</button></nav></div>
 </section>
 
@@ -77,14 +77,23 @@
     <div class="set"><div><b>搖手機，球會滾</b><p class="note" id="setSenseN" role="status"></p></div><button id="setSense" type="button" aria-label="搖手機，球會滾"></button></div>
     <div id="level" hidden><i></i><span>傾斜手機，圓點會跟著動</span></div>
     <div class="set"><div><b>球跑掉了</b><p class="note">放回中間、名牌朝前，並把現在拿手機的角度當作水平</p></div><button id="setPos" type="button">放回來</button></div></section>
+  <section><h3 class="kai">清潔</h3>
+    <div class="set"><div><b id="glowT">發光提示</b><p class="note">快擦完時，剩下的地方會發光，並用箭頭指出藏在後面的</p></div><button id="setGlow" class="sw" type="button" role="switch" aria-labelledby="glowT"></button></div></section>
   <section><h3 class="kai">帳號</h3>
     <div class="set"><div><b id="setNameN"></b><p class="note">分享回憶時署這個名字</p></div><button id="setName" type="button">改名</button></div>
     <div id="setAcc" hidden><p class="note" id="accN" role="status"></p><div id="accB"></div></div></section>
   <section><h3 class="kai">閃卡</h3>
-    <div class="set"><div><b>收集到的亮膜</b><p class="note">放進照片或影片時，每張有一成的機會變成閃卡。球擦得越亮，它越閃</p></div><output id="foilN"></output></div><ul id="foilL"></ul></section>
+    <div class="set"><div><b>收集到的亮膜</b><p class="note">放進照片或影片時，每張有一成的機會變成閃卡。球擦得越亮，它越閃</p></div><output id="foilN"></output></div>
+    <div class="set"><div><b>閃卡收集櫃</b><p class="note">拿起來轉一轉，看光澤怎麼變</p></div><button id="setCase" type="button">打開</button></div></section>
   <section><h3 class="kai">回憶</h3>
     <div class="set"><div><b>另存一份</b><p class="note">下載成檔案。檔案沒有加密，請收在只有你看得到的地方</p></div><button id="bakSave" type="button">下載</button></div>
     <div class="set"><div><b>從檔案讀回來</b></div><button id="bakLoad" type="button">選檔案</button></div><input id="bakFile" type="file" hidden></section></dialog>
+
+<dialog id="dFoil" aria-labelledby="dFoilT"><header><button type="button" class="round" data-close aria-label="關閉收集櫃"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dFoilT">閃卡收集櫃</h2><output id="fcCount"></output></header>
+  <div id="fcStage"><canvas id="fcCard" aria-hidden="true"></canvas><p id="fcNone" class="kai" aria-hidden="true">？</p></div>
+  <div id="fcSide"><div id="fcInfo"><div role="status"><p id="fcName" class="kai"></p><p id="fcFrom"></p></div><button id="fcGo" type="button" class="gold">看這顆球</button></div>
+  <div id="fcPage" hidden><button id="fcPrev" type="button" class="round" aria-label="上一張"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><span id="fcN"></span><button id="fcNext" type="button" class="round" aria-label="下一張"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button></div>
+  <div id="fcKinds" role="group" aria-label="亮膜種類"></div></div></dialog>
 
 <dialog id="dGet"><form id="fGet" novalidate><h2 class="kai">共享記憶</h2>
   <div id="gAsk"><p>朋友傳來一段記憶時，把整則訊息複製起來，再到這裡貼上。</p><button type="button" id="gPaste" class="gold"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8.5 5.5H6v14h12v-14h-2.5M9 4h6v3.5H9z"/></svg>貼上</button><label for="gCode">或自己貼在這裡</label><textarea id="gCode" rows="2" autocomplete="off" spellcheck="false"></textarea><p id="gErr" class="note" role="alert"></p></div>

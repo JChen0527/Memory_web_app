@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { sync } from './sync.js';
 import { store, seedOf, encodeGift, decodeGift } from './store.js';
 import { audio } from './audio.js';
+import { cabinet } from './cabinet.js';
 import { pack, unpack } from './backup.js';
 import { NEW_HOME } from './config.js';
 const $ = id => document.getElementById(id), DAY = 864e5, MASK = 256 * 128, IDS = ENVS.map(e => e.id), HOME = [...IDS, 'gray'];
@@ -81,6 +82,8 @@ const fsGo = async () => { try { if (document.fullscreenElement) await document.
 $('setFull').onclick = $('bFull').onclick = fsGo; document.addEventListener('fullscreenchange', fsUI); fsUI();
 /* 清潔：球停在畫面中央，球上摸是清潔，球外拖曳是旋轉 */
 let cleaning = false;
+const glowUI = () => { const b = $('setGlow'); b.className = pref.glow ? 'sw on' : 'sw'; b.setAttribute('aria-checked', pref.glow); };
+$('setGlow').onclick = () => { pref.glow = kit.opt.glow = !pref.glow; glowUI(); };
 function setClean(v) { if (v && isHeld(cur)) return needKey(cur); if (busy || cleaning === v || !HOME.includes(mode)) return; cleaning = v; left = ''; snap = null; kit.clean(v); hint(''); if (!v) { pull(); save(); } view(); }
 $('bClean').onclick = $('gClean').onclick = () => setClean(true); $('cleanEnd').onclick = () => setClean(false); $('bKey').onclick = $('gKey').onclick = () => needKey(cur);
 /* 走進球裡 */
@@ -104,7 +107,11 @@ const FOIL = ['', '虹彩', '星砂', '窗花', '水波', '金箔']; let shine =
 const tip = i => { $('inTip').textContent = i >= 0 ? (shine[i] ? `閃卡・${FOIL[shine[i]] || '新的亮膜'}　` : '') + '再點一下翻面，點旁邊放回去' : '點卡片打開看，轉到後面看卡背'; $('bFoil').hidden = !(i >= 0 && sync.user?.admin && sounds[i]?.k !== 'audio' && i < shine.length); };
 $('bFoil').onclick = () => { const i = kit.opened; if (i < 0) return; tryK = (tryK + 1) % FOIL.length; kit.foil(i, tryK); $('inTip').textContent = tryK ? `預覽・${FOIL[tryK]}` : '預覽・一般卡片'; };
 const foilsOf = b => Object.entries(sync.foils(b.id)).filter(([i, k]) => k && b.medias?.[i]);
-function foilUI() { const n = FOIL.map(() => 0); for (const b of balls) for (const [, k] of foilsOf(b)) if (n[k] != null) n[k]++; $('foilN').textContent = `${n.slice(1).filter(Boolean).length}／${FOIL.length - 1} 種`; $('foilL').replaceChildren(...FOIL.slice(1).map((t, i) => { const e = document.createElement('li'); e.className = n[i + 1] ? 'got f' + (i + 1) : ''; e.textContent = n[i + 1] ? `${t} ×${n[i + 1]}` : '還沒遇到'; return e; })); }
+const cardsOf = () => balls.flatMap(b => foilsOf(b).map(([i, k]) => ({ k, ball: b, file: b.medias[i], dirt: dirtNow(b) })));
+function foilUI() { const n = `${new Set(cardsOf().map(c => c.k)).size}／${FOIL.length - 1}`; $('foilN').textContent = `${n} 種`; $('bCase').textContent = '閃卡 ' + n; }
+// 收集櫃：管理員每一種都多一張預設圖片的樣張，不算進收集數
+let fromSet = false; function openCase(set) { fromSet = set; if (set) $('dSet').close(); kit.nap(true); cabinet.open({ names: FOIL, cards: [...cardsOf(), ...sync.user?.admin ? FOIL.slice(1).map((_, i) => ({ k: i + 1, sample: 1, file: 'assets/photo.webp' })) : []], tilt: () => kit.sensor.on && kit.sensor.seen ? kit.sensor.tilt : null, see: async b => { fromSet = false; $('dFoil').close(); if (busy) return; if (mode !== 'room') pull(); await openBall(b); } }); }
+$('bCase').onclick = () => openCase(false); $('setCase').onclick = () => openCase(true); $('dFoil').addEventListener('close', () => { cabinet.close(); kit.nap(false); if (fromSet) { fromSet = false; $('bSet').onclick(); } });
 function gotFoil(id, k, i) { const b = balls.find(x => x.id === id); if (!b) return; if (mode === 'inside' && cur === b && i < shine.length) { shine[i] = k; kit.foil(i, k); } audio.chime(); navigator.vibrate?.([12, 60, 12]); toast(`是閃卡！「${b.name}」裡多了一張${FOIL[k] || '新的亮膜'}`); }
 let sounds = [];
 const mediaOf = f => typeof f !== 'string' && kindOf(f) === 'audio' ? audioOf(f) : new Promise(ok => {   const url = typeof f === 'string' ? f : URL.createObjectURL(f), vid = typeof f !== 'string' && kindOf(f) === 'video'; if (typeof f !== 'string') urls.push(url); const el = document.createElement(vid ? 'video' : 'img'), end = o => ok(o), T = setTimeout(() => end(null), 8000); if (vid) { el.loop = true; el.playsInline = true; el.muted = true; el.preload = 'auto'; el.onloadeddata = () => { clearTimeout(T); end({ src: el, w: el.videoWidth, h: el.videoHeight, video: 1 }); }; } else el.onload = () => { clearTimeout(T); end({ src: el, w: el.naturalWidth, h: el.naturalHeight }); }; el.onerror = () => { clearTimeout(T); end(null); }; el.src = url; });
@@ -149,7 +156,7 @@ const foldTime = f => { $('panel').classList.toggle('fold', f); $('bFold').textC
 $('bFold').onclick = () => foldTime(!$('panel').classList.contains('fold')); { let f = '1'; try { f = localStorage.getItem('ml_fold') ?? '1'; } catch { } foldTime(f !== '0'); }
 $('bSound').onclick = () => { audio.start(envOf(cur.hist.at(-1).env)); const on = audio.toggle(); $('bSound').setAttribute('aria-pressed', on); toast(on ? '聲音打開了' : '聲音關掉了'); };
 /* 設定：定位重設、動作感應。網頁只用得到動作感應器，不需要 GPS、相機或麥克風 */
-const pref = { get sense() { try { return localStorage.getItem('ml_sense') !== '0'; } catch { return true; } }, set sense(v) { try { localStorage.setItem('ml_sense', v ? '1' : '0'); } catch { } }, memName: '', get name() { try { return localStorage.getItem('ml_name') || this.memName; } catch { return this.memName; } }, set name(v) { this.memName = v; try { localStorage.setItem('ml_name', v); } catch { } } };
+const pref = { get sense() { try { return localStorage.getItem('ml_sense') !== '0'; } catch { return true; } }, get glow() { try { return localStorage.getItem('ml_glow') !== '0'; } catch { return true; } }, set glow(v) { try { localStorage.setItem('ml_glow', v ? '1' : '0'); } catch { } }, set sense(v) { try { localStorage.setItem('ml_sense', v ? '1' : '0'); } catch { } }, memName: '', get name() { try { return localStorage.getItem('ml_name') || this.memName; } catch { return this.memName; } }, set name(v) { this.memName = v; try { localStorage.setItem('ml_name', v); } catch { } } };
 /* 音量：環境聲和音效分開調 */
 for (const [id, k, d] of [['volAmb', 'amb', 40], ['volFx', 'fx', 50]]) {
   const el = $(id), out = $(id + 'N'), show = () => { out.textContent = el.value === '0' ? '靜音' : el.value + '%'; el.setAttribute('aria-valuetext', out.textContent); audio.volume(k, +el.value); }; let v = null; try { v = localStorage.getItem('ml_' + id); } catch { } el.value = v ?? d; show();
@@ -227,7 +234,7 @@ function senseUI(wait) {
   if (live) { const d = $('level').firstElementChild.style; d.setProperty('--x', s.tilt[0]); d.setProperty('--y', -s.tilt[1]); }
 }
 let senseWait = false;
-$('bSet').onclick = () => { senseUI(); foilUI(); $('setNameN').textContent = pref.name; $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
+$('bSet').onclick = () => { senseUI(); foilUI(); glowUI(); $('setNameN').textContent = pref.name; $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
 $('setPos').onclick = () => { kit.recenter(); $('dSet').close(); save(); toast('定位重設好了'); };
 $('setSense').onclick = async () => {
   if (kit.sensor.on && kit.sensor.seen) { pref.sense = false; kit.sense(false); senseUI(); return; }
@@ -314,7 +321,7 @@ async function stow() {
 async function openShelf(p, calm) {
   if (busy) return; if (mode !== 'room') { pull(); await saveNow(); } if (p && p !== at) { at = p; page = 0; } const all = inPlace(at).sort((a, b) => b.made - a.made), P = Math.max(1, Math.ceil(all.length / ROOM)), e = at === 'all' ? null : at === HOLD ? { name: '寄放的空間' } : envOf(at); $('pHold').hidden = !balls.some(b => !b.empty && isHeld(b)); page %= P; list = all.slice(page * ROOM, page * ROOM + ROOM); $('bPage').hidden = P < 2;
   kit.opt.floor = SIDE.matches ? 14 : 92; // 底部按鈕列佔掉的高度，球滾到它上緣為止
-  kit.opt.shelf = list.map(b => { const s = skinOf(live(b), 1 - maskProg(maskNow(b))); return { name: b.name, seed: seedOf(b.id), ...s, ...pose?.get(b) }; }); pose = null; pickShelf(-1); for (const x of ['shelfT', 'today']) if (mode === 'room' && !matchMedia('(prefers-reduced-motion:reduce)').matches) $(x).animate([{ opacity: 0 }, { opacity: 1 }], 700); $('shelfT').textContent = e ? e.store?.name || e.name : '所有回憶'; $('today').textContent = at === HOLD ? '等你解鎖它們的場景' : all.length ? '點一顆看是誰，搖一搖會滾' : '這裡還沒有球';
+  kit.opt.shelf = list.map(b => { const s = skinOf(live(b), 1 - maskProg(maskNow(b))); return { name: b.name, seed: seedOf(b.id), ...s, ...pose?.get(b) }; }); pose = null; pickShelf(-1); for (const x of ['shelfT', 'today']) if (mode === 'room' && !matchMedia('(prefers-reduced-motion:reduce)').matches) $(x).animate([{ opacity: 0 }, { opacity: 1 }], 700); $('shelfT').textContent = e ? e.store?.name || e.name : '所有回憶'; foilUI(); $('today').textContent = at === HOLD ? '等你解鎖它們的場景' : all.length ? '點一顆看是誰，搖一搖會滾' : '這裡還沒有球';
   for (const b of $('places').children) { const on = b.dataset.p === at; b.setAttribute('aria-pressed', on); const n = b.dataset.p && inPlace(b.dataset.p).length, c = b.querySelector('small'); if (b.dataset.p) c.textContent = b.dataset.p === 'all' ? `${n} 顆` : `${n}/${ROOM}`; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } await go('room', e ? '正在走進' + (e.store?.name || e.name) : '正在打開房門', calm); audio.env(at === HOLD ? envOf('city') : e || soundOf(cur));
 }
 $('places').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p && p !== at) openShelf(p); };
@@ -351,6 +358,6 @@ if (!window.__gate) (async () => {
   await store.init(); balls = (await store.all()).map(migrate);
   balls = balls.filter(b => { const demo = SAMPLE[b.id] && b.name === SAMPLE[b.id]; if (demo) store.del(b.id); return !demo; }); if (!balls.length) balls = [emptyBall()]; // 舊版附的示範球收掉，改過名字的留著
   const own = balls.filter(b => !b.sample), due = own.filter(b => dirtNow(b) > .25).sort((a, b) => dirtNow(b) - dirtNow(a))[0], g = readGift(inbox.read()); let b = due || own.at(-1) || balls.at(-1); if (g) { b = giftBall(g); asGuest(b, null); }
-  const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), sense: pref.sense, ...o, on: (ev, v) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v) }); if (!kit) no(new Error('no webgl2')); });
+  const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), sense: pref.sense, glow: pref.glow, ...o, on: (ev, v) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v) }); if (!kit) no(new Error('no webgl2')); });
   mode = o.home; view(); hint(g ? '有人分享了一段記憶給你' : dirtOf(cur.hist, prog) > .1 ? '拖曳可以丟，按清潔摸亮它' : cur.empty ? '' : '輕點球走進去，拖曳可以抓起來丟'); await account(); hello(); window.__ok = true; window.__ml = { get kit() { return kit; }, get cur() { return cur; }, get mode() { return mode; }, get prog() { return prog; }, set tod(v) { tod = v; ui(); }, lock(id, why) { envOf(id).lock = why; sceneUI(); return openBall(cur); } }; $('load').classList.add('off');
 })().catch(e => { console.error(e); fail(); });
