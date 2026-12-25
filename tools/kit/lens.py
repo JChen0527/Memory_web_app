@@ -15,8 +15,6 @@ def apply(s):
     rep("if(sa>PA)y/=PA/sa;","if(sa>PA)y=(y-LY)*sa/PA;")
     # the hole works on the screen, so the ball's place and size go through the same frame
     rep("[u,v,z]=proj(b.p),R0=b.r/z/C.fov[1]*1.0;","[u,v,z]=onScreen(b.p),R0=b.r/z/C.fov[1]*Math.max(1,W/H/PA);")
-    rep("[u,v,z]=proj(b.p),at=b.p;frame(0);","[u,v,z]=onScreen(b.p),at=b.p;frame(0);")
-    rep("R0:b.r/z/C.fov[1],","R0:b.r/z/C.fov[1]*Math.max(1,W/H/PA),")
     rep(" function swallow(i)",""" const onScreen=p=>{const q=proj(p),f=fromQ(q[0],q[1]);return[f[0]/cv.clientWidth,f[1]/cv.clientHeight,q[2]];};
  // how far back the ball has to stand to take up about two thirds of the height of a wide frame
  const standoff=y0=>{const sa=cv.clientWidth/cv.clientHeight,b=balls[0];if(many||!b||sa<1.05)return null;y0=y0??b.p[1];const z=b.r*sa/PA/(.68*C.fov[1]),p=y=>proj([b.p[0],y,ground(b.p[0],y)+b.r])[2];if(p(y0)>=z*.94)return null;let y=y0;const far=(E.box?E.box[3]-b.r:4.4)-.1;while(y<far&&p(y)<z)y+=.05;return y-y0>.15?y:null;};

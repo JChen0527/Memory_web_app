@@ -6,6 +6,7 @@ async function call(method, path, { json, file } = {}) {
 }
 export const api = {
   me: () => call('GET', '/me'), rename: name => call('PATCH', '/me', { json: { name } }), destroy: () => call('DELETE', '/me'), logout: () => call('POST', '/logout'), others: () => call('DELETE', '/sessions'),
-  async login(provider, mode = 'login') { const { url } = await call('POST', `/auth/${provider}/start`, { json: { mode } }); if (!url.startsWith('https://') && !/^http:\/\/localhost[:/]/.test(url)) throw new ApiError(0); location.href = url; },
+  async login(provider, mode = 'login') { const { url } = await call('POST', `/auth/${provider}/start`, { json: { mode } }); if (!url.startsWith('https://') && !/^http:\/\/localhost[:/]/.test(url)) throw new ApiError(0); try { history.pushState(history.state, ''); sessionStorage.setItem('ml_base', history.length - 2); } catch { } location.href = url; // 記住登入前的位置，回來時 boot.js 會退回那裡
+  },
   balls: since => call('GET', '/balls?since=' + since), put: (id, o) => call('PUT', '/balls/' + id, { json: o }), del: id => call('DELETE', '/balls/' + id), attach: (id, slot, file) => call('POST', `/balls/${id}/media/${slot}`, { file }), media: id => call('GET', '/media/' + id)
 };

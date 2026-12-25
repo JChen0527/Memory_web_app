@@ -61,11 +61,11 @@ const img = {}; for (const e of IDS) img[e + '_panoin'] = `assets/${e}_panoin.we
 async function go(m, msg, calm = 220) { busy = true; const e = m === 'room' && at !== 'all' && at !== HOLD && envOf(at), to = m !== 'room' ? m : at === HOLD ? HOLD : e ? e.store?.id || e.id : m; kit.opt.pile = m === 'room'; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, calm); try { await kit.go(to); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
 const ballOpt = b => ({ name: b.name, seed: seedOf(b.id), ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
 function stageBall(b) { cur = b; b.mask = maskNow(b); b.hist = live(b); b.last = Date.now(); prog = maskProg(b.mask); dirty = false; return { ball: ballOpt(b), mask: b.mask, home: homeOf(b) }; }
-async function openBall(b, out) { await saveNow(); if (out) await suckIn(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home, '', out ? 4000 : 220); audio.env(soundOf(b)); if (out) await spit(); }
-// 拿出來是一趟傳送：先在收納的地方被黑洞吸走，黑洞開著等場景載入，再從另一頭吐出來。點一下可以加快；關掉動態效果的手機會直接換過去
+async function openBall(b, out) { await saveNow(); if (out) await sendOff(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home, '', out ? 4000 : 220); audio.env(soundOf(b)); if (out) await arrive(); }
+// 拿出來是一趟傳送：球掉進一扇光之門，門開著等場景載入，再從另一頭被吐出來。黑洞只留給刪除。點一下可以加快；關掉動態效果的手機會直接換過去
 const within = (p, ms) => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); };
-async function suckIn() { busy = true; document.body.classList.add('suck'); audio.warp(); navigator.vibrate?.([12, 80, 18, 60, 26]); try { await within(kit.swallow(sel, 1), 9000); } catch (e) { console.error(e); } }
-async function spit() { busy = true; try { audio.spit(); navigator.vibrate?.([30, 50, 14]); await within(kit.spit(), 9000); } finally { document.body.classList.remove('suck'); busy = false; syncNav(); } }
+async function sendOff() { busy = true; document.body.classList.add('suck'); audio.warp(); navigator.vibrate?.(14); try { await within(kit.send(sel), 9000); } catch (e) { console.error(e); } }
+async function arrive() { busy = true; try { audio.pop(); await within(kit.arrive(), 9000); } finally { document.body.classList.remove('suck'); busy = false; syncNav(); } }
 function view() {
   const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = inn || room || cleaning; $('topNav').hidden = !!guest; $('panel').hidden = inn || room || !!guest; $('guestBar').hidden = inn || room || cleaning || !guest; $('clean').hidden = !cleaning; const held = isHeld(cur); for (const i of ['bClean', 'bEnter', 'gClean', 'gIn', 'bSend']) $(i).hidden = held; $('bKey').hidden = $('gKey').hidden = !held; $('rDays').disabled = held; if (cur) $('bKey').textContent = $('gKey').textContent = `解鎖「${envOf(cur.hist[0].env).name}」後才能打開`; if (cleaning) $('panel').hidden = true; if (cur?.empty) $('bClean').hidden = true; if (inn || room) hint(''); ui(); syncNav(); bareUI();
 }
@@ -191,7 +191,7 @@ $('dLogin').addEventListener('cancel', e => e.preventDefault()); $('dLogin').add
 // 調時間只給管理員。是不是管理員由後端判斷，這裡只決定要不要顯示；後端還沒開放時沒有帳號可分，先都看得到
 let noServer = false; const canTime = () => noServer || !!sync.user?.admin, roleUI = () => { $('times').hidden = !canTime(); if (!canTime()) { tod = null; snap = null; } };
 async function account() {
-  const back = new URLSearchParams(location.search).get('login'); if (back) history.replaceState(history.state, '', location.pathname + location.hash);
+  let back = new URLSearchParams(location.search).get('login'); if (back) history.replaceState(history.state, '', location.pathname + location.hash); try { back ||= sessionStorage.getItem('ml_login'); sessionStorage.removeItem('ml_login'); } catch { }
   let r = null, off = false; try { r = await sync.begin({ changed: refresh, status(s) { said = s; accountUI(); if (!sync.user && sync.expired) gate('登入已經過期，請再登入一次。'); } }); } catch (e) { off = e.status === 404 || e.message === 'backend_off'; }
   ways = r?.providers || []; noServer = off || (!!r && !ways.length); roleUI(); accountUI(); if (off || (r && !ways.length)) return; if (!r && sync.known) { said = 'offline'; return; } // 登入過、只是斷線：先用手機裡的
   if (!r) return gate('連不上伺服器，請檢查網路後再試一次。', true); if (BACK[back]) toast(BACK[back]); const u = sync.user; if (!u) return gate(back === 'failed' || back === 'cancelled' ? BACK[back] : sync.expired ? '登入已經過期，請再登入一次。' : '');

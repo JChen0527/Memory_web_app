@@ -1,4 +1,0 @@
-module.exports = async ({ p, log, S, ev, wait }) => { // 拿出來：黑洞把球吐出來。把時間停住，一格一格看；最後要和平常的畫面一樣
-  const [w, h] = (process.env.Z || '360,740').split(','); await p.setViewportSize({ width: +w, height: +h }); await ev("__ml.kit.step(90)"); await S('spit_plain'); await ev("(()=>{const r=window.requestAnimationFrame;window.requestAnimationFrame=()=>0;window.D=0;document.body.classList.add('suck');__ml.kit.spit().then(()=>window.D=1)})()");
-  let t = 0; for (const s of [.3, .5, .7, .8, .9, 1]) { const k = Math.round((s - t) * 60); t = s; const u = await ev(`(async()=>{__ml.kit.step(${k});return document.getElementById('gl').toDataURL('image/png')})()`); require('fs').writeFileSync(__dirname + '/out/spit_' + s + '.png', Buffer.from(u.split(',')[1], 'base64')); } await ev('__ml.kit.step(40)'); log('finished', await ev('window.D'));
-};
