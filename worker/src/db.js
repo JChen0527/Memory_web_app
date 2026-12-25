@@ -37,7 +37,7 @@ export async function open(env, user) {
     },
     async remove(id) { ballId(id); const r = await D.batch([bump, D.prepare("UPDATE balls SET deleted = 1, content = '', state = '', rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), updated = ?3 WHERE user_id = ?1 AND id = ?2 AND deleted = 0").bind(uid, id, Date.now())]); if (!r[1].meta.changes) throw new Fail(404, 'not_found'); await drop((await D.prepare('SELECT * FROM media WHERE user_id = ? AND ball_id = ?').bind(uid, id).all()).results); },
     async attach(id, slot, type, data) {
-      ballId(id); if (slot !== 0 && slot !== 1) throw new Fail(400, 'bad_slot'); if (!data.length || !sniff(data).includes(type)) throw new Fail(415, 'bad_type'); if (!strip(data, type)) throw new Fail(415, 'bad_file');
+      ballId(id); if (!Number.isInteger(slot) || slot < 0 || slot > 4) throw new Fail(400, 'bad_slot'); if (!data.length || !sniff(data).includes(type)) throw new Fail(415, 'bad_type'); if (!strip(data, type)) throw new Fail(415, 'bad_file');
       const n = data.length, mid = random(16), r2 = `m/${random(24)}`, x = await one(id); if (!x || x.deleted) throw new Fail(404, 'not_found');
       const site = await D.prepare("UPDATE totals SET v = v + ?1 WHERE k = 'bytes' AND v + ?1 <= ?2").bind(n, LIMIT.site).run(); if (!site.meta.changes) throw new Fail(507, 'site_full');
       const mine = await D.prepare('UPDATE users SET bytes = bytes + ?1 WHERE id = ?2 AND bytes + ?1 <= ?3').bind(n, uid, LIMIT.user).run(); if (!mine.meta.changes) { await D.prepare("UPDATE totals SET v = v - ? WHERE k = 'bytes'").bind(n).run(); throw new Fail(413, 'quota'); }

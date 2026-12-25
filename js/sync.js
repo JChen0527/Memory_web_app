@@ -18,9 +18,9 @@ async function apply(s, seen) { // 把後端的一顆球放進手機；兩邊都
 }
 async function push(b, seen, retry = 1) {
   const m = meta.b[b.id] || { rev: 0, mid: {} }; if (m.sig !== sig(b)) { let r; try { r = await api.put(b.id, { rev: m.rev, content: content(b), state: state(b) }); } catch (e) { if (e.status !== 409 || !e.info.ball || !retry) throw e; await apply(e.info.ball, seen); const n = (await mine()).find(x => x.id === b.id); return n && push(n, seen, 0); } meta.b[b.id] = { rev: r.rev, sig: sig(b), csig: csig(b), mid: m.mid }; keep(); }
-  const now = meta.b[b.id]; for (let i = 0; i < Math.min(2, b.medias?.length || 0); i++) if (!now.mid[i]) { try { now.mid[i] = (await api.attach(b.id, i, b.medias[i])).id; } catch (e) { if (![413, 415, 507].includes(e.status)) { if (e.message === 'slot_used') continue; throw e; } now.mid[i] = 'local'; meta.left = e.message; } keep(); }
+  const now = meta.b[b.id]; for (let i = 0; i < Math.min(5, b.medias?.length || 0); i++) if (!now.mid[i]) { try { now.mid[i] = (await api.attach(b.id, i, b.medias[i])).id; } catch (e) { if (![413, 415, 507].includes(e.status)) { if (e.message === 'slot_used') continue; throw e; } now.mid[i] = 'local'; meta.left = e.message; } keep(); }
 }
-const missing = b => (b.medias || []).slice(0, 2).some((_, i) => !meta.b[b.id]?.mid[i]);
+const missing = b => (b.medias || []).slice(0, 5).some((_, i) => !meta.b[b.id]?.mid[i]);
 async function run() {
   if (!user || !meta.asked) return; if (busy) { again = true; return; } busy = true; hooks.status('saving'); const seen = new Set(); let err = null;
   try {

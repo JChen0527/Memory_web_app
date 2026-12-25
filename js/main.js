@@ -25,7 +25,7 @@ let balls = [], cur = null, guest = null, kit = null, mode = '', busy = false, p
 let opened = []; // 解鎖過的場景編號
 const HOLD = 'gray', isHeld = b => !!b && !isOpen(envId(b.hist[0].env), opened), homeOf = b => isHeld(b) ? HOLD : envId(b.hist[0].env), soundOf = b => envOf(isHeld(b) ? 'city' : b.hist[0].env);
 const needKey = b => { const e = envOf(b.hist[0].env); toast(`要先解鎖「${e.name}」，才能清潔和打開這顆球${e.lock ? '：' + e.lock : ''}`); };
-const ROOM = 10, countIn = p => balls.filter(b => !b.empty && homeOf(b) === p).length, isFull = p => countIn(p) >= ROOM; // 每個空間最多 10 顆
+const FILES = 5; const ROOM = 10, countIn = p => balls.filter(b => !b.empty && homeOf(b) === p).length, isFull = p => countIn(p) >= ROOM; // 每個空間最多 10 顆
 const away = b => Math.max(0, Date.now() - b.last) / DAY, sumOf = hist => Math.min(FULL, hist.reduce((a, h) => a + h.days, 0));
 const grow = (hist, d) => hist.map(h => ({ ...h, days: Math.min(FULL, h.days + d) })), shrink = (hist, d) => hist.map(h => ({ ...h, days: Math.max(0, h.days - d) }));
 // 摸乾淨的地方放了 d 天：第一天先蒙上一層，之後慢慢長回來，剛好 FULL 天長滿
@@ -67,20 +67,27 @@ const kindOf = f => { const t = f.type || '', n = f.name || ''; return t.startsW
 /* 聲音：放成一卷錄音帶。先算出波形 */
 async function peaksOf(blob, n = 56) { const out = new Array(n).fill(.25); try { const C = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 22050), b = await C.decodeAudioData(await blob.arrayBuffer()), d = b.getChannelData(0), k = Math.floor(d.length / n); let top = 1e-4; for (let i = 0; i < n; i++) { let m = 0; for (let j = 0; j < k; j += 8) m += d[i * k + j] ** 2; out[i] = Math.sqrt(m / (k / 8)); top = Math.max(top, out[i]); } return out.map(x => x / top); } catch { return out.map((_, i) => .25 + .2 * Math.sin(i * 1.7) ** 2); } }
 const audioOf = f => new Promise(ok => { const url = URL.createObjectURL(f); urls.push(url); const el = new Audio(), T = setTimeout(() => ok(null), 8000); el.loop = true; el.preload = 'auto'; el.onloadedmetadata = async () => { clearTimeout(T); ok({ audio: el, peaks: await peaksOf(f) }); }; el.onerror = () => { clearTimeout(T); ok(null); }; el.src = url; });
-/* 一次只有一個發出聲音：打開的那張優先，不然聲音卡，再不然影片 */
-function mix(i = -1) { const on = audio.on, a = sounds[i] || sounds.find(x => x?.k === 'audio') || sounds.find(Boolean); audio.duck(!!a); for (const x of sounds) if (x) { const live = x === a; if (x.k === 'audio' && !live) { x.el.pause(); continue; } x.el.muted = !(live && on); x.el.play().catch(() => { x.el.muted = true; x.el.play().catch(() => { }); }); } }
+/* 只有打開的那張會出聲，從頭播、聲音漸漸進來；放回去或走出來就關掉。沒打開時最多兩支影片無聲播放，省電 */
+let fadeT = 0, shown = -1;
+function mix(i = -1) {
+  shown = i; clearInterval(fadeT); const a = i >= 0 ? sounds[i] : null; audio.duck(!!a); let quiet = 0;
+  for (const x of sounds) if (x && x !== a) { x.el.muted = true; if (x.k === 'video' && i < 0 && quiet++ < 2) x.el.play().catch(() => { }); else x.el.pause(); }
+  if (!a) return; const el = a.el, t0 = performance.now(); try { el.currentTime = 0; } catch { } el.volume = 0; el.muted = !audio.on; el.play().catch(() => { el.muted = true; el.play().catch(() => { }); });
+  fadeT = setInterval(() => { const v = Math.min(1, Math.max(0, (performance.now() - t0 - 350) / 600)); el.volume = v; if (v >= 1) clearInterval(fadeT); }, 40);
+}
+function silence() { clearInterval(fadeT); shown = -1; for (const x of sounds) if (x) { x.el.muted = true; x.el.pause(); } audio.duck(false); }
+document.addEventListener('visibilitychange', () => { if (mode === 'inside') { if (document.hidden) for (const x of sounds) x?.el.pause(); else mix(shown); } });
 const tip = i => { $('inTip').textContent = i >= 0 ? '再點一下翻面，點旁邊放回去' : '點卡片打開看，轉到後面看卡背'; };
 let sounds = [];
 const mediaOf = f => typeof f !== 'string' && kindOf(f) === 'audio' ? audioOf(f) : new Promise(ok => {   const url = typeof f === 'string' ? f : URL.createObjectURL(f), vid = typeof f !== 'string' && kindOf(f) === 'video'; if (typeof f !== 'string') urls.push(url); const el = document.createElement(vid ? 'video' : 'img'), end = o => ok(o), T = setTimeout(() => end(null), 8000); if (vid) { el.loop = true; el.playsInline = true; el.muted = true; el.preload = 'auto'; el.onloadeddata = () => { clearTimeout(T); end({ src: el, w: el.videoWidth, h: el.videoHeight, video: 1 }); }; } else el.onload = () => { clearTimeout(T); end({ src: el, w: el.naturalWidth, h: el.naturalHeight }); }; el.onerror = () => { clearTimeout(T); end(null); }; el.src = url; });
-let vids = [];
 async function enter() {
-  if (busy || !cur || cleaning || mode === 'inside' || mode === 'room') return; if (isHeld(cur)) return needKey(cur); if (cur.empty) { openNew(); return; } busy = true; pull(); await saveNow(); const src = PHOTO[cur.id] ? [PHOTO[cur.id]] : cur.medias.slice(0, 2), md = Promise.all(src.map(mediaOf)), d = dirtOf(cur.hist, prog); audio.chime(); hint('');
-  await new Promise(r => kit.enter(r)); const media = (await md).filter(Boolean); sounds = media.map(m => m.audio ? { k: 'audio', el: m.audio } : m.video ? { k: 'video', el: m.src } : null); vids = sounds.filter(Boolean).map(x => x.el);
+  if (busy || !cur || cleaning || mode === 'inside' || mode === 'room') return; if (isHeld(cur)) return needKey(cur); if (cur.empty) { openNew(); return; } busy = true; pull(); await saveNow(); const src = PHOTO[cur.id] ? [PHOTO[cur.id]] : cur.medias.slice(0, FILES), md = Promise.all(src.map(mediaOf)), d = dirtOf(cur.hist, prog); audio.chime(); hint('');
+  await new Promise(r => kit.enter(r)); const media = (await md).filter(Boolean); sounds = media.map(m => m.audio ? { k: 'audio', el: m.audio } : m.video ? { k: 'video', el: m.src } : null);
   kit.set({ memory: { title: cur.name, text: cur.text, date: (cur.date || '').replace(/-/g, '.'), from: cur.from, media }, dirt: d, home: cur.hist.at(-1).env });
   mix(); tip(-1);
   $('inText').textContent = [cur.name, cur.text, cur.date, cur.from].filter(Boolean).join('，'); $('inState').textContent = d > .04 ? `還沒清乾淨，雜訊\u00a0${Math.max(1, Math.round(d * 100))}%` : ''; await go('inside', '正在走進去');
 }
-async function leave() { if (busy) return; vids.forEach(v => v.pause()); vids = []; sounds = []; audio.duck(false); const o = { ball: ballOpt(cur), mask: prog >= 1 ? null : cur.mask, home: homeOf(cur) }; kit.opt.ball = o.ball; kit.opt.mask = o.mask; await go(o.home); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
+async function leave() { if (busy) return; silence(); sounds = []; const o = { ball: ballOpt(cur), mask: prog >= 1 ? null : cur.mask, home: homeOf(cur) }; kit.opt.ball = o.ball; kit.opt.mask = o.mask; await go(o.home); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 $('bOut').onclick = leave; $('bEnter').onclick = $('gIn').onclick = enter;
 /* 摸到完全乾淨 */
 function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; cur.last = Date.now(); audio.chime(); setTimeout(() => { setClean(false); hint('亮了，輕點球走進去'); }, 1700); save(); ui(); }
@@ -100,7 +107,7 @@ addEventListener('click', e => { const t = e.target.dataset?.lock; if (t) toast(
 let tod = null; const nowTod = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 const LEFT = { f: '快好了，發亮的地方再摸一摸', l: '還有一塊在右後方，從球外往左拖', r: '還有一塊在左後方，從球外往右拖', d: '還有一塊在上面後方，從球外往下拖', u: '還有一塊在底下，從球外往上拖' }; let left = '';
 function ui() {
-  if (!cur) return; $('bEnter').textContent = cur.empty ? '放進第一個回憶' : '走進回憶'; const dirt = dirtOf(cur.hist, prog), nothing = prog >= 1 || dirt < .004, pc = nothing ? 0 : Math.max(1, Math.round(dirt * 100)); $('cleanP').value = 100 - pc; $('cleanN').textContent = nothing ? '亮了' : `舊\u00a0${pc}%`; $('cleanTip').textContent = nothing ? '已經很亮了，在球外拖曳可以旋轉' : LEFT[left] || '在球上摸是清潔，在球外拖曳是旋轉'; const h = cur.hist.at(-1); $('state').textContent = guest ? '' : prog >= 1 ? envOf(h.env).name + '，亮著' : describe(cur, prog);
+  if (!cur) return; $('bEnter').textContent = cur.empty ? '添加回憶' : '回憶'; const dirt = dirtOf(cur.hist, prog), nothing = prog >= 1 || dirt < .004, pc = nothing ? 0 : Math.max(1, Math.round(dirt * 100)); $('cleanP').value = 100 - pc; $('cleanN').textContent = nothing ? '亮了' : `舊\u00a0${pc}%`; $('cleanTip').textContent = nothing ? '已經很亮了，在球外拖曳可以旋轉' : LEFT[left] || '在球上摸是清潔，在球外拖曳是旋轉'; const h = cur.hist.at(-1); $('state').textContent = guest ? '' : prog >= 1 ? envOf(h.env).name + '，亮著' : describe(cur, prog);
   const old = dirtOf(cur.hist, prog) * FULL; if (!snap) $('rDays').value = toR(old); $('oDays').textContent = dLabel(old); $('rDays').setAttribute('aria-valuetext', dLabel(old)); const t = tod ?? nowTod(), m = Math.round(t * 60) % 1440; $('rTod').value = t; $('oTod').textContent = tod == null ? '現在' : `${String(m / 60 | 0).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`; kit?.light(lightAt(t));
 }
 let snap = null; $('rDays').oninput = e => { if (busy || !canTime()) return; if (!snap) { pull(); snap = cur.hist.map(h => ({ ...h, days: h.days * (prog >= 1 ? 0 : 1 - prog) })); } const d = toDays(+e.target.value), t = sumOf(snap); cur.hist = d >= t ? grow(snap, d - t) : shrink(snap, t - d); cur.mask = null; prog = 0; kit.age(ageCurve(cur.hist.at(-1).days)); kit.set({ ball: skinOf(cur.hist) }); cur.last = Date.now(); save(); ui(); }; $('rDays').onchange = () => { snap = null; };
@@ -196,23 +203,34 @@ $('setSense').onclick = async () => {
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('bName').onclick = () => { $('mName').value = cur.name; $('dName').showModal(); }; $('fName').onsubmit = e => { e.preventDefault(); const n = $('mName').value.trim(); if (!n) return; cur.name = n; kit.set({ ball: { name: n } }); $('dName').close(); save(); audio.thud(5, 'city'); };
 
-/* 放一顆新的 */
+/* 添加回憶 */
 const NOTE = $('nNote').textContent; let picked = []; const openNew = () => { const I = [...document.querySelectorAll('#nEnv input')], was = I.find(i => i.checked)?.value; for (const i of I) { i.disabled = isFull(i.value); i.checked = false; i.nextElementSibling.lastElementChild.textContent = `${countIn(i.value)}/${ROOM}`; }
-  const ok = I.filter(i => !i.disabled); if (!ok.length) return toast(`每個空間最多 ${ROOM} 顆，都滿了。先到收納裡刪掉一顆`); (ok.find(i => mode === 'room' && i.value === at) || ok.find(i => i.value === was) || ok[0]).checked = true; $('dNewT').textContent = balls.some(b => !b.empty) ? '放一顆球' : '放第一顆球'; if (cur?.empty && cur.name !== '空的球' && !$('nName').value) $('nName').value = cur.name; $('dNew').showModal(); }; $('bNew').onclick = openNew;
+  const ok = I.filter(i => !i.disabled); if (!ok.length) return toast(`每個空間最多 ${ROOM} 顆，都滿了。先到收納裡刪掉一顆`); (ok.find(i => mode === 'room' && i.value === at) || ok.find(i => i.value === was) || ok[0]).checked = true; if (cur?.empty && cur.name !== '空的球' && !$('nName').value) $('nName').value = cur.name; $('dNew').showModal(); }; $('bNew').onclick = openNew;
 const checkVid = f => new Promise(r => { const v = document.createElement('video'), u = URL.createObjectURL(f), end = x => { URL.revokeObjectURL(u); r(x); }; v.preload = 'metadata'; v.onloadedmetadata = () => end(v.duration); v.onerror = () => end(-1); v.src = u; setTimeout(() => end(0), 6000); });
+/* 附加檔案：可以分好幾次加，合計五個；有一個不行，其他的照樣留著 */
+let thumbs = []; const KIND = { image: '照片', video: '影片', audio: '聲音' };
+function filesUI(note) {
+  thumbs.forEach(u => URL.revokeObjectURL(u)); thumbs = []; const L = $('nList'); L.textContent = ''; L.hidden = !picked.length;
+  picked.forEach((f, i) => { const k = kindOf(f), li = document.createElement('li'), t = document.createElement(k === 'image' ? 'img' : 'span'), n = document.createElement('span'), x = document.createElement('button'); if (k === 'image') { const u = URL.createObjectURL(f); thumbs.push(u); t.src = u; t.alt = ''; } else t.textContent = k === 'video' ? '▶' : '♪'; t.className = 'th'; n.textContent = KIND[k]; x.type = 'button'; x.textContent = '移除'; x.setAttribute('aria-label', `移除第 ${i + 1} 個，${KIND[k]}`); x.onclick = () => { picked.splice(i, 1); filesUI(); }; li.append(t, n, x); L.append(li); });
+  const left = FILES - picked.length; $('nAdd').hidden = !left; $('nAddT').textContent = picked.length ? `再加一個（還能加 ${left} 個）` : '加照片、影片或聲音'; $('nNote').textContent = note || NOTE;
+}
+async function readFile(f) {
+  const kd = kindOf(f);
+  if (kd !== 'image') { const d = await checkVid(f), n = KIND[kd], max = kd === 'audio' ? 60 : 15; if (d < 0) throw `有一個${n}無法播放，沒有加入。`; if (d > max + .9 && isFinite(d)) throw `有一個${n}長 ${Math.round(d)} 秒，超過 ${max} 秒，沒有加入。`; return kd === 'audio' && !f.type.startsWith('audio') ? new File([f], f.name, { type: 'audio/mp4' }) : f; }
+  try { const b = await createImageBitmap(f), s = Math.min(1, 1280 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return await new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(0), 'image/jpeg', .86)); } catch { throw '有一張照片無法讀取，沒有加入。'; }
+}
 $('nMedia').onchange = async e => {
-  const N = $('nNote'), fs = [...e.target.files]; picked = []; if (!fs.length) { N.textContent = NOTE; return; } N.textContent = '讀取中'; const bad = t => { N.textContent = t; e.target.value = ''; picked = []; };
-  for (const f of fs.slice(0, 2)) { const kd = kindOf(f); if (kd === 'audio') { const d = await checkVid(f); if (d < 0) return bad('這段聲音無法播放，換一段試試。'); if (d > 60.9 && isFinite(d)) return bad(`這段聲音有 ${Math.round(d)} 秒，請選 60 秒以內的。`); picked.push(f.type.startsWith('audio') ? f : new File([f], f.name, { type: 'audio/mp4' })); } else if (kd === 'video') { const d = await checkVid(f); if (d < 0) return bad('這支影片無法播放，換一支試試。'); if (d > 15.9 && isFinite(d)) return bad(`這支影片有 ${Math.round(d)} 秒，請選 15 秒以內的。`); picked.push(f); } else try { const b = await createImageBitmap(f), s = Math.min(1, 1280 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); picked.push(await new Promise(r => c.toBlob(r, 'image/jpeg', .86))); } catch { return bad('這張照片無法讀取，換一張試試。'); } }
-  N.textContent = fs.length > 2 ? '一顆球最多放兩個，已選前兩個。' : '走進球裡才看得到。只存在這台裝置。';
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; const list = picked, go = $('nGo'); go.disabled = true; $('nMedia').disabled = true; $('nNote').textContent = '讀取中'; let note = '';
+  try { for (const f of fs) { if (list.length >= FILES) { note = `一顆球最多放 ${FILES} 個，多的沒有加入。`; break; } try { list.push(await readFile(f)); } catch (x) { note = typeof x === 'string' ? x : '有一個檔案無法讀取，沒有加入。'; } } } finally { go.disabled = $('nMedia').disabled = false; } filesUI(note);
 };
-$('fNew').onsubmit = async e => { e.preventDefault(); const text = $('nText').value.trim(), name = $('nName').value.trim(); if (!text || !name) return; const to = new FormData(e.target).get('env'); if (!to || isFull(to)) return toast('這個空間滿了，換一個'); const b = fresh({ name, text, date: $('nDate').value, medias: picked, hist: [{ env: new FormData(e.target).get('env'), days: 0 }] }); balls.push(b); const ok = await store.put({ ...b }); sync.soon(800); if (cur?.empty) dirty = false; dropEmpty(); keepSafe(); $('dNew').close(); e.target.reset(); picked = []; $('nNote').textContent = NOTE; guest = null; await openBall(b); audio.start(envOf(b.hist[0].env)); audio.chime(); toast(ok ? '放進去了。它會從今天開始慢慢變舊' : '放進去了，但這個瀏覽器無法長期保存'); };
+$('fNew').onsubmit = async e => { e.preventDefault(); const text = $('nText').value.trim(), name = $('nName').value.trim(); if (!text || !name) return; const to = new FormData(e.target).get('env'); if (!to || isFull(to)) return toast('這個空間滿了，換一個'); const b = fresh({ name, text, date: $('nDate').value, medias: picked, hist: [{ env: new FormData(e.target).get('env'), days: 0 }] }); balls.push(b); const ok = await store.put({ ...b }); sync.soon(800); if (cur?.empty) dirty = false; dropEmpty(); keepSafe(); $('dNew').close(); e.target.reset(); picked = []; filesUI(); guest = null; await openBall(b); audio.start(envOf(b.hist[0].env)); audio.chime(); toast(ok ? '放進去了。它會從今天開始慢慢變舊' : '放進去了，但這個瀏覽器無法長期保存'); };
 
-/* 送出：就是它現在的樣子，天數、材質、清到哪裡都一樣 */
+/* 分享回憶：就是它現在的樣子，天數、材質、清到哪裡都一樣 */
 const packMask = m => { if (!m) return ''; const o = new Uint8Array(256); let any = 0; for (let j = 0; j < 16; j++) for (let i = 0; i < 32; i++) { let s = 0; for (let y = 0; y < 8; y += 2) for (let x = 0; x < 8; x += 2) s += m[(j * 8 + y) * 256 + i * 8 + x]; const v = Math.round(s / 16 / 17), k = j * 32 + i; any |= v; o[k >> 1] |= k & 1 ? v : v << 4; } return any ? btoa(String.fromCharCode(...o)) : ''; };
 const openMask = t => { if (!t) return null; try { const s = atob(t); if (s.length !== 256) return null; const g = (i, j) => { i = (i + 32) % 32; j = clamp(j, 0, 15); const k = j * 32 + i, b = s.charCodeAt(k >> 1); return (k & 1 ? b & 15 : b >> 4) * 17; }, m = new Uint8Array(MASK); for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) { const u = (x + .5) / 8 - .5, v = (y + .5) / 8 - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; m[y * 256 + x] = (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; } return m; } catch { return null; } };
 const giftOf = () => ({ n: cur.name, t: cur.text.slice(0, 100), f: $('sFrom').value.trim(), h: cur.hist.map(h => [h.env, Math.round(h.days * 10) / 10]), m: packMask(cur.mask) });
 const readGift = t => { const g = decodeGift(String(t).replace(/^#/, ''), [...IDS, 'window']); if (g) g.h = g.h.map(h => ({ ...h, env: envId(h.env) })); return g; };
-$('bSend').onclick = () => { if (cur.empty) { toast('這顆還是空的，先放進一個回憶'); return; } pull(); $('sFrom').value ||= pref.name; const h = cur.hist.at(-1); $('sText').textContent = cur.name; $('sAge').textContent = `對方會收到它現在的樣子：${prog >= 1 ? '亮著的' : `在${envOf(h.env).name}放了\u00a0${dLabel(h.days)}，${stage(cur.hist, prog)}`}。`; $('sOut').hidden = true; $('sLog').textContent = cur.sent.length ? '送出紀錄：' + cur.sent.map(s => new Date(s).toLocaleDateString('zh-TW')).join('、') : ''; $('dSend').showModal(); };
+$('bSend').onclick = () => { if (cur.empty) { toast('這顆還是空的，先添加回憶'); return; } pull(); $('sFrom').value ||= pref.name; const h = cur.hist.at(-1); $('sText').textContent = cur.name; $('sAge').textContent = `對方會收到它現在的樣子：${prog >= 1 ? '亮著的' : `在${envOf(h.env).name}放了\u00a0${dLabel(h.days)}，${stage(cur.hist, prog)}`}。`; $('sOut').hidden = true; $('sLog').textContent = cur.sent.length ? '送出紀錄：' + cur.sent.map(s => new Date(s).toLocaleDateString('zh-TW')).join('、') : ''; $('dSend').showModal(); };
 $('fSend').onsubmit = async e => {
   e.preventDefault(); const url = location.href.split('#')[0] + '#' + encodeGift(giftOf()), text = '有人分享了一段記憶給你', sent = () => { if (!cur.sample) { cur.sent.push(Date.now()); save(); } };
   if (navigator.share) try { await navigator.share({ title: '摸亮 Moliang', text, url }); sent(); $('dSend').close(); return; } catch (x) { if (x.name === 'AbortError') return; }
