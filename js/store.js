@@ -16,6 +16,6 @@ export function decodeGift(t, envIds) {
   try {
     const s = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), g = JSON.parse(new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))));
     if (typeof g.t !== 'string' || !Array.isArray(g.h) || !g.h.length) return null;
-    return { t: g.t.slice(0, 100), f: String(g.f || '').slice(0, 20), s: Number(g.s) || 0, h: g.h.slice(-3).map(([e, d]) => ({ env: envIds.includes(e) ? e : envIds[0], days: Math.min(180, Math.max(0, Number(d) || 0)) })) };
+    return { t: g.t.slice(0, 100), n: String(g.n || '').slice(0, 8), f: String(g.f || '').slice(0, 20), m: typeof g.m === 'string' ? g.m.slice(0, 400) : '', s: Number(g.s) || 0, h: g.h.slice(-3).map(([e, d]) => ({ env: envIds.includes(e) ? e : envIds[0], days: Math.min(180, Math.max(0, Number(d) || 0)) })) };
   } catch { return null; }
 }
