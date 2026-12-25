@@ -6,8 +6,8 @@
 <meta name="claude:search" content="摸亮：寫實 3D 療癒互動小遊戲。把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在台灣老家的巷子、樹林或雪地裡。球會慢慢生鏽、長青苔、結冰，用手指摸亮，走進球裡看。搖手機會滾，抓起來可以丟，也能照現在的舊度送給別人。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2a1f15">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&display=swap">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="assets/font/font.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -66,13 +66,15 @@
   <div class="set vol"><h3>音量</h3><label class="row"><span>環境聲</span><input id="volAmb" type="range" min="0" max="100"><output id="volAmbN"></output></label><label class="row"><span>音效</span><input id="volFx" type="range" min="0" max="100"><output id="volFxN"></output></label></div>
   <div class="set"><div><h3>定位重設</h3><p class="note">球回到中央、名牌朝前，並把你現在拿手機的角度當作水平。</p></div><button id="setPos" type="button" class="gold">重設</button></div>
   <div class="set"><div><h3>動作感應</h3><p class="note" id="setSenseN" role="status"></p></div><button id="setSense" type="button" class="gold"></button></div>
+  <div class="set stack"><div><h3>備份與還原</h3><p class="note" id="bakN">把所有回憶存成一個檔案，換手機或換瀏覽器時再讀回來。檔案沒有加密，請收在只有你看得到的地方。</p></div><div class="acts"><button id="bakSave" type="button" class="gold">備份</button><button id="bakLoad" type="button">還原</button></div><input id="bakFile" type="file" hidden></div>
   <div id="level" hidden><i></i><span>傾斜手機，圓點會跟著動</span></div>
   <div class="end"><button type="button" data-close>關閉</button></div></dialog>
 
 <dialog id="dGet"><form id="fGet"><h2 class="kai">收到一顆球</h2><label for="gCode">貼上朋友傳來的整段文字</label><textarea id="gCode" rows="4" required></textarea><p id="gErr" class="note" role="alert"></p>
   <div class="end"><button type="button" data-close>先不要</button><button class="gold">打開看看</button></div></form></dialog>
+<div id="move" role="status" hidden><p>《摸亮》搬新家了。請先在設定裡備份，再到新網站還原，回憶才會跟著過去。</p><div class="acts"><a id="moveGo" class="gold" rel="noopener">前往新網站</a><button id="moveNo">稍後</button></div></div>
 <div id="toast" role="status"></div>
-<script>addEventListener('error',e=>{const m=document.getElementById('loadmsg');if(m&&!window.__ok)m.textContent='載入失敗，請確認網路後重新整理。'},true)</script>
+<script src="js/boot.js"></script>
 <script src="js/envs.js"></script><script src="js/moliang-kit.js"></script>
 <script type="module" src="js/main.js"></script>
 </body></html>

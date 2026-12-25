@@ -1,0 +1,7 @@
+module.exports=async({p,log,S,ev,wait})=>{const st=l=>ev("document.getElementById('state').textContent+' | prog '+__ml.prog.toFixed(3)+' kit '+__ml.kit.progress().toFixed(3)+' age '+__ml.kit.balls[0].age.toFixed(3)").then(x=>log(l,x));
+await p.waitForTimeout(300);await st('start');await p.click('#bClean');await ev('__ml.kit.step(30)');
+for(let k=0;k<+(process.env.K||14);k++){await p.mouse.move(110,330+k*9);await p.mouse.down();for(let i=0;i<14;i++)await p.mouse.move(110+(i%2?150:0),320+(k%8)*18);await p.mouse.up();}
+await st('stroked');await S('w0');await p.click('#cleanEnd');await ev('__ml.kit.step(40)');await st('end clean');await p.waitForTimeout(1200);
+await p.click('#bEnter');for(let i=0;i<8;i++){await ev('__ml.kit.step(10)');await p.waitForTimeout(60);}await wait("__ml.mode=='inside'");await ev('__ml.kit.step(60)');log(await ev("document.getElementById('inState').textContent"));await p.click('#bOut');await wait("__ml.mode!='inside'");await ev('__ml.kit.step(60)');await st('walked out');await S('w1');
+await p.click('#bShelf');await wait("__ml.mode=='room'");await ev('__ml.kit.step(60)');log('room ages',await ev("JSON.stringify(__ml.kit.balls.map(b=>[b.name,+b.age.toFixed(2)]))"));await p.click('#bClose');await wait("__ml.mode!='room'");await ev('__ml.kit.step(60)');await st('back from room');
+await p.waitForTimeout(1200);await p.reload();await wait('window.__ok');await ev('__ml.kit.step(60)');await st('reloaded');}

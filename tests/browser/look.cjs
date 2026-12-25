@@ -1,0 +1,1 @@
+module.exports = async ({ p, S }) => { await p.click('#bSet'); await p.waitForTimeout(300); await S('set'); await p.evaluate(() => { const d = document.getElementById('dSet'); d.scrollTop = 9999; }); await S('set2'); };

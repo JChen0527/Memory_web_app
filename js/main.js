@@ -1,6 +1,8 @@
 import { ENVS, envOf, envId, ageCurve, FULL, lightAt, clamp } from './world.js';
 import { store, seedOf, encodeGift, decodeGift } from './store.js';
 import { audio } from './audio.js';
+import { pack, unpack } from './backup.js';
+import { NEW_HOME } from './config.js';
 const $ = id => document.getElementById(id), DAY = 864e5, MASK = 256 * 128, IDS = ENVS.map(e => e.id);
 
 /* ---------- 資料：一顆球 = 名牌 + 裡面的文字、照片、影片 + 待過的地方 ---------- */
@@ -98,6 +100,21 @@ for (const [id, k, d] of [['volAmb', 'amb', 40], ['volFx', 'fx', 50]]) {
   const el = $(id), out = $(id + 'N'), show = () => { out.textContent = el.value === '0' ? '靜音' : el.value + '%'; el.setAttribute('aria-valuetext', out.textContent); audio.volume(k, +el.value); }; let v = null; try { v = localStorage.getItem('ml_' + id); } catch { } el.value = v ?? d; show();
   el.oninput = () => { if (!audio.on) $('bSound').onclick(); show(); }; el.onchange = () => { try { localStorage.setItem('ml_' + id, el.value); } catch { } if (k === 'fx') audio.thud(6, 'city'); };
 }
+/* 備份與還原 */
+$('bakSave').onclick = async () => {
+  if (/\bLine\//.test(navigator.userAgent)) { toast('LINE 裡面不能下載檔案，請用瀏覽器打開再備份'); return; }
+  pull(); await saveNow(); const { n, file } = pack(balls, pref.name); if (!n) { toast('還沒有回憶可以備份'); return; }
+  const a = document.createElement('a'), u = URL.createObjectURL(file), d = new Date(); a.href = u; a.download = `摸亮備份-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, 0)}${String(d.getDate()).padStart(2, 0)}.moliang`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('dSet').close(); toast(`備份了 ${n} 顆，請到下載項目確認檔案`);
+};
+$('bakLoad').onclick = () => $('bakFile').click();
+$('bakFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return; pull(); await saveNow(); let d = null; try { d = await unpack(f, IDS); } catch { } if (!d) { $('dSet').close(); toast('這不是《摸亮》的備份檔，或檔案不完整'); return; }
+  let add = 0, same = 0, fail = 0; for (const b of d.balls) { const old = balls.find(x => x.id === b.id); if (old && old.last >= b.last) { same++; continue; } if (!await store.put(b)) { fail++; continue; } balls = old ? balls.map(x => x === old ? b : x) : [...balls, b]; add++; }
+  if (balls.some(b => !b.empty)) dropEmpty(); if (!pref.name && d.name) pref.name = d.name; balls.sort((a, b) => a.made - b.made); keepSafe(); $('dSet').close(); dirty = false; if (add) await openBall(balls.at(-1));
+  toast(fail ? `還原了 ${add} 顆，有 ${fail} 顆存不下，請清出手機空間再試一次` : `還原了 ${add} 顆${same ? `，${same} 顆已經是最新的` : ''}${d.lost ? `，${d.lost} 個項目損壞，已略過` : ''}`);
+};
+/* 舊網址的搬家提示 */
+if (NEW_HOME && location.hostname.endsWith('.github.io')) { $('moveGo').href = NEW_HOME; $('move').hidden = false; $('moveNo').onclick = () => { $('move').hidden = true; }; }
 /* 第一次進來先取名字。沒有帳號，名字只存在這台裝置，分享時當作署名 */
 let afterHello = null;
 function hello(then) { if (pref.name || guest) return false; afterHello = then || (() => cur.empty && openNew()); $('hName').value = ''; $('hNo').hidden = true; $('hYes').textContent = '開始'; $('dHello').showModal(); return true; }

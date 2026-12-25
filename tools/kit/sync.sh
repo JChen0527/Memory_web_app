@@ -1,0 +1,1 @@
+cd /home/user/render/c && python3 build.py && node --check moliang-kit.js && ../v/bin/python pack.py && mkdir -p /home/user/memory_web_app/assets && cp a/* /home/user/memory_web_app/assets/ && rm -f /home/user/memory_web_app/assets/snow_ambx && cp moliang-kit.js envs.js /home/user/memory_web_app/js/ && du -sh /home/user/memory_web_app/assets

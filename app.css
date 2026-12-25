@@ -49,3 +49,5 @@ dialog textarea,dialog input:not([type=radio]){font:inherit;width:100%;border:1.
 #inTip{position:absolute;left:16px;right:16px;bottom:calc(var(--b) + 72px);margin:0;text-align:center;font-size:15px}
 #dHello{margin-bottom:calc(var(--b) + 24px)}
 .set.vol{display:block}.set .row{margin:0;font-weight:400;grid-template-columns:3.4em 1fr 3.4em}dialog input[type=range]{border:0!important;padding:0!important;background:none!important}dialog input[type=range]::-webkit-slider-runnable-track{background:#c9b595}dialog input[type=range]::-moz-range-track{background:#c9b595}
+#dSet .set.stack{display:block}.set.stack .acts{margin-top:10px}
+#move{position:fixed;left:50%;translate:-50% 0;top:calc(var(--t) + 96px);width:min(420px,calc(100% - 32px));background:#f6eddd;color:#3a2716;border-radius:18px;padding:16px;z-index:8}#move p{margin:0}#move button{background:#e4d5bd;color:#3a2716}#move a{flex:1.7;display:grid;place-items:center;min-height:44px;border-radius:12px;text-decoration:none}

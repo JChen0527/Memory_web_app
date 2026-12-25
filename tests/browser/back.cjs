@@ -1,0 +1,5 @@
+module.exports=async({p,log,S,ev,wait})=>{const D=()=>ev('history.state.ml+" "+__ml.mode+" dlg="+!!document.querySelector("dialog[open]")+" leave="+!document.getElementById("leave").hidden'),back=async n=>{await p.evaluate('history.back()');await p.waitForTimeout(1200);log('back '+n,await D())};
+await ev('__ml.tod=9');await p.click('#bEnter');await ev('__ml.kit.step(60)');await wait("__ml.mode=='inside'");await ev('__ml.kit.step(150)');log(await D());await S('m0');await back('inside');
+await p.click('#bShelf');await wait("__ml.mode=='room'");await p.click('#bNew');await p.waitForTimeout(200);log(await D());await back('dialog');await back('room');
+await p.click('#bSend');await p.click('#dSend [data-close]');await p.waitForTimeout(300);log('closed by button',await D());
+await back('home');await S('m1');await p.click('#leaveNo');await p.waitForTimeout(200);log('stay',await D());await back('home');await p.click('#leaveYes').catch(()=>{});await p.waitForTimeout(700).catch(()=>{});log('left',p.isClosed()?'tab closed':p.url());}
