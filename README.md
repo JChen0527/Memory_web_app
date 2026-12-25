@@ -1,6 +1,6 @@
 # 摸亮
 
-把一句回憶、照片或影片收進玻璃球，釘上一塊小鐵牌，放在樹林、台灣老街巷或雪地裡。球會慢慢長青苔、生鏽、結冰。用手指把它摸亮，再走進球裡看。
+把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在樹林、台灣老家的巷子或雪地裡。球會慢慢長青苔、生鏽、結冰。用手指把它摸亮，再走進球裡看。
 
 網址：https://jchen0527.github.io/Memory_web_app/
 
@@ -10,16 +10,17 @@
 - **抓、丟**：平常直接拖曳球就是抓起來，甩出去就是丟；輕點走進球裡。
 - **返回鍵**：一次退一層，退到主畫面再按會問要不要離開。
 - **搖手機、傾斜手機**：球會在場景裡滾（需要 https；iPhone 第一次會詢問動作權限）。
-- **變舊**：放著就會變舊，清過的地方也會慢慢長回來，一個月後完全變舊（`js/world.js` 的 `FULL`）。
+- **舊度**：0 到 100% 的單一數字。放著往上加，一個月加滿就停（`js/world.js` 的 `FULL`）；清潔往下減；永遠從當下的狀態接著算。
+- **球裡面**：文字、照片、影片、聲音各是一張卡片，點開、再點翻面，背面有卡背。沒清掉的比例會被雜訊蓋住。
 - **設定**：定位重設（球回中央，並把目前拿手機的角度當水平）、動作感應的授權與開關。
 - **場景**：球滾過會壓開草、在雪地留下痕跡。背景本身不回應觸控。
 - **收納**：所有的球堆在老公寓裡，可以搖、抓、丟、拿出來。
-- **送出**：對方收到的就是它當下的樣子（天數、材質、清到哪裡）。只送名牌和文字，照片與影片不會離開這台裝置。
+- **送出**：對方收到的就是它當下的樣子（天數、材質、清到哪裡）。只送名牌和文字，照片、影片與聲音不會離開這台裝置。
 
 ## 檔案
 
 - `index.html`、`app.css`：介面
-- `js/main.js`：資料、介面、收納、送球、錄影
+- `js/main.js`：資料、介面、收納、送球
 - `js/world.js`：三個環境的名稱、舊化階段、聲音，天數與時刻的換算
 - `js/moliang-kit.js`：WebGL2 引擎。場景是預先光追算好的光照與深度圖層，球在瀏覽器裡即時光追（折射、反射、陰影），並負責物理、草與雪痕、球的內部
 - `js/envs.js`：每個場景的太陽方向、地面高度、障礙物
@@ -27,3 +28,10 @@
 - `js/store.js`：IndexedDB 存檔與送球代碼
 
 沒有伺服器，也沒有建置步驟。任何靜態主機都能放，本機測試可用 `python3 -m http.server`。
+
+## 聲音出處
+
+- `assets/forest.m4a`：[Moodist](https://github.com/remvze/moodist) 的 `jungle`（該專案標示為 Pixabay Content License 或 CC0），加上 ESC-50 收錄的 CC0 錄音。
+- `assets/city.m4a`：Moodist 的 `crowd`（同上），加上 ESC-50 收錄的 CC0 錄音。
+- [ESC-50](https://github.com/karolpiczak/ESC-50) 只用了標為 CC0 的片段，原作者在 Freesound：
+  [maphill](https://www.freesound.org/people/maphill/sounds/187201/)、[signorvaso](https://www.freesound.org/people/signorvaso/sounds/171281/)、[felix.blume](https://www.freesound.org/people/felix.blume/sounds/187549/)、[Bansemer](https://www.freesound.org/people/Bansemer/sounds/117293/)、[Everard](https://www.freesound.org/people/Everard/sounds/17808/)、[sagetyrtle](https://www.freesound.org/people/sagetyrtle/sounds/145774/)、[urupin](https://www.freesound.org/people/urupin/sounds/122616/)、[keweldog](https://www.freesound.org/people/keweldog/sounds/181132/)、[dwareing](https://www.freesound.org/people/dwareing/sounds/187769/)、[keweldog](https://www.freesound.org/people/keweldog/sounds/223127/)、[toiletrolltube](https://www.freesound.org/people/toiletrolltube/sounds/179496/)、[RutgerMuller](https://www.freesound.org/people/RutgerMuller/sounds/155858/)、[sagetyrtle](https://www.freesound.org/people/sagetyrtle/sounds/33658/)、[sagetyrtle](https://www.freesound.org/people/sagetyrtle/sounds/36164/)、[BranRainey](https://www.freesound.org/people/BranRainey/sounds/69165/)、[blaukreuz](https://www.freesound.org/people/blaukreuz/sounds/243726/)、[lmbubec](https://www.freesound.org/people/lmbubec/sounds/119455/)。

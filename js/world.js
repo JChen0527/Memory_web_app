@@ -1,12 +1,12 @@
 // 三個環境的說法、聲音，與「天數 → 舊度」「時刻 → 光」的換算
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const ENVS = [
-  { id: 'forest', name: '樹林', kind: 1, stages: ['蒙上水氣', '冒出青苔', '青苔覆蓋', '開出小花'], sound: { rub: [900, .7], amb: [1500, .009] } },
-  { id: 'city', name: '老街巷', kind: 0, stages: ['光澤霧了', '開始長鏽', '鏽斑蔓延', '整顆都是鏽'], sound: { rub: [2600, .8], amb: [520, .013] } },
+  { id: 'forest', name: '樹林', kind: 1, stages: ['蒙上水氣', '冒出青苔', '青苔覆蓋', '開出小花'], sound: { rub: [900, .7], amb: [1500, .009], file: 'assets/forest.m4a', vol: .85 } },
+  { id: 'city', name: '老家', kind: 0, stages: ['光澤霧了', '開始長鏽', '鏽斑蔓延', '整顆都是鏽'], sound: { rub: [2600, .8], amb: [520, .013], file: 'assets/city.m4a', vol: .8 } },
   { id: 'snow', name: '雪地', kind: 2, stages: ['起了薄霜', '結出冰花', '被冰包住', '埋進雪裡'], sound: { rub: [5200, 2.2], amb: [260, .02] } }];
 export const envId = id => id === 'window' ? 'city' : ENVS.some(e => e.id === id) ? id : 'forest'; // window：舊版的「老窗邊」
 export const envOf = id => ENVS.find(e => e.id === envId(id));
 export const FULL = 30; // 幾天後完全變舊
-export const ageCurve = d => clamp(Math.log(1 + d) / Math.log(1 + FULL));
+export const ageCurve = d => clamp(d / FULL) ** .6; // 外觀：前幾天變化看得比較明顯
 const L = [[0, [.12, .16, .28], [.20, .26, .44]], [5, [.12, .16, .28], [.22, .28, .46]], [6.3, [1, .58, .42], [.58, .54, .62]], [8, [1, .88, .76], [.92, .92, .96]], [11, [1.06, 1.03, 1], [1.04, 1.04, 1.04]], [15, [1.06, .98, .9], [1, .98, .96]], [17.4, [1.12, .66, .4], [.76, .68, .68]], [18.6, [.5, .28, .24], [.42, .40, .52]], [19.6, [.12, .16, .28], [.23, .28, .46]], [24, [.12, .16, .28], [.20, .26, .44]]];
 export function lightAt(h) { let i = 0; while (i < L.length - 2 && h >= L[i + 1][0]) i++; const [a, b] = [L[i], L[i + 1]], t = clamp((h - a[0]) / (b[0] - a[0])), m = (x, y) => x.map((v, k) => v + (y[k] - v) * t), s = m(a[1], b[1]), A = m(a[2], b[2]); return { s, a: A, p: A.map((v, k) => v * .6 + s[k] * .4) }; }
