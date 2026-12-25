@@ -58,23 +58,27 @@ function tick() { if (!cur || !kit || mode === 'inside') return; const d = away(
 /* ---------- 場景切換 ---------- */
 const img = {}; for (const e of IDS) img[e + '_panoin'] = `assets/${e}_panoin.webp`; for (const e of [...IDS, 'room', 'gray', ...ENVS.flatMap(e => e.store ? [e.store.id] : [])]) for (const [k, x] of [['amb', 'webp'], ['alb', 'webp'], ['nrm', 'webp'], ['ind', 'webp'], ['pano', 'webp'], ['z', 'png'], ['sdf', 'bin'], ['cast', 'bin']]) img[e + '_' + k] = `assets/${e}_${k}.${x}`;
 // 還沒做收納空間的場景，球就直接堆在場景裡
-async function go(m, msg) { busy = true; const e = m === 'room' && at !== 'all' && at !== HOLD && envOf(at), to = m !== 'room' ? m : at === HOLD ? HOLD : e ? e.store?.id || e.id : m; kit.opt.pile = m === 'room'; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, 220); try { await kit.go(to); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
+async function go(m, msg, calm = 220) { busy = true; const e = m === 'room' && at !== 'all' && at !== HOLD && envOf(at), to = m !== 'room' ? m : at === HOLD ? HOLD : e ? e.store?.id || e.id : m; kit.opt.pile = m === 'room'; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, calm); try { await kit.go(to); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
 const ballOpt = b => ({ name: b.name, seed: seedOf(b.id), ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
 function stageBall(b) { cur = b; b.mask = maskNow(b); b.hist = live(b); b.last = Date.now(); prog = maskProg(b.mask); dirty = false; return { ball: ballOpt(b), mask: b.mask, home: homeOf(b) }; }
-async function openBall(b) { await saveNow(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home); audio.env(soundOf(b)); }
+async function openBall(b, out) { await saveNow(); if (out) await suckIn(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home, '', out ? 4000 : 220); audio.env(soundOf(b)); if (out) await spit(); }
+// 拿出來是一趟傳送：先在收納的地方被黑洞吸走，黑洞開著等場景載入，再從另一頭吐出來。點一下可以加快；關掉動態效果的手機會直接換過去
+const within = (p, ms) => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(r, ms); })]).finally(() => clearTimeout(t)); };
+async function suckIn() { busy = true; document.body.classList.add('suck'); audio.warp(); navigator.vibrate?.([12, 80, 18, 60, 26]); try { await within(kit.swallow(sel, 1), 9000); } catch (e) { console.error(e); } }
+async function spit() { busy = true; try { audio.spit(); navigator.vibrate?.([30, 50, 14]); await within(kit.spit(), 9000); } finally { document.body.classList.remove('suck'); busy = false; syncNav(); } }
 function view() {
   const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = inn || room || cleaning; $('topNav').hidden = !!guest; $('panel').hidden = inn || room || !!guest; $('guestBar').hidden = inn || room || cleaning || !guest; $('clean').hidden = !cleaning; const held = isHeld(cur); for (const i of ['bClean', 'bEnter', 'gClean', 'gIn', 'bSend']) $(i).hidden = held; $('bKey').hidden = $('gKey').hidden = !held; $('rDays').disabled = held; if (cur) $('bKey').textContent = $('gKey').textContent = `解鎖「${envOf(cur.hist[0].env).name}」後才能打開`; if (cleaning) $('panel').hidden = true; if (cur?.empty) $('bClean').hidden = true; if (inn || room) hint(''); ui(); syncNav(); bareUI();
 }
 /* 收起介面：只留場景和球，右下角可以叫回來。會記住。清潔、看別人的球、空的球時照常顯示 */
 let bare = false; try { bare = localStorage.getItem('ml_bare') === '1'; } catch { }
-function bareUI() { const off = bare && !guest && !cleaning && !cur?.empty && (HOME.includes(mode) || mode === 'room' && sel < 0); document.body.classList.toggle('bare', off); $('bareBar').hidden = !off; }
+function bareUI() { const off = bare && !guest && !cleaning && !cur?.empty && (HOME.includes(mode) || mode === 'room' && sel < 0); document.body.classList.toggle('bare', off); document.body.classList.toggle('full', off || mode === 'inside'); $('bareBar').hidden = !off; }
 const setBare = v => { bare = v; try { localStorage.setItem('ml_bare', v ? '1' : '0'); } catch { } bareUI(); if (v) hint(''); };
 document.querySelectorAll('.tuck').forEach(b => b.onclick = () => { setBare(true); if (mode === 'room') { kit.unpick(); pickShelf(-1); } $('bShow').focus({ preventScroll: true }); }); $('bShow').onclick = () => setBare(false);
 /* 全螢幕：iPhone 的瀏覽器不支援網頁全螢幕，就不顯示 */
 const fsOk = !!document.fullscreenEnabled; $('fsRow').hidden = $('bFull').hidden = !fsOk;
 const fsUI = () => { const on = !!document.fullscreenElement; $('setFull').classList.toggle('on', on); $('setFull').setAttribute('aria-checked', on); $('bFull').setAttribute('aria-label', on ? '離開全螢幕' : '全螢幕'); $('bFull').classList.toggle('on', on); };
 const fsGo = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { $('dSet').close(); await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } } catch { toast('這個瀏覽器不能切換全螢幕'); } };
-$('setFull').onclick = $('bFull').onclick = fsGo; document.addEventListener('fullscreenchange', () => { tall = 0; fsUI(); }); fsUI();
+$('setFull').onclick = $('bFull').onclick = fsGo; document.addEventListener('fullscreenchange', fsUI); fsUI();
 /* 清潔：球停在畫面中央，球上摸是清潔，球外拖曳是旋轉 */
 let cleaning = false;
 function setClean(v) { if (v && isHeld(cur)) return needKey(cur); if (busy || cleaning === v || !HOME.includes(mode)) return; cleaning = v; left = ''; snap = null; kit.clean(v); hint(''); if (!v) { pull(); save(); } view(); }
@@ -232,18 +236,17 @@ let picked = []; const openNew = () => { const I = [...document.querySelectorAll
   const ok = I.filter(i => !i.disabled); if (!ok.length) return toast(`每個空間最多 ${ROOM} 顆，都滿了。先到所有回憶裡刪掉一顆`); (ok.find(i => mode === 'room' && i.value === at) || ok.find(i => i.value === was) || ok[0]).checked = true; if (cur?.empty && cur.name !== '空的球' && !$('nName').value) $('nName').value = cur.name; setStep(1); plate(); $('dNew').showModal(); }; $('bNew').onclick = openNew;
 /* 三步：寫下、附檔案和日期、選地方。名牌邊打邊看 */
 let step = 1; const TITLE = ['寫下這段回憶', '加上照片和日期', '放在哪裡'], plate = () => { const n = $('nName').value.trim(); $('nPlate').firstElementChild.textContent = n || '名牌預覽'; $('nPlate').classList.toggle('blank', !n); for (const [i, c, m] of [['nName', 'nNameC', 8], ['nText', 'nTextC', 100]]) { const k = $(i).value.length; $(c).textContent = `${k}/${m}`; $(c).classList.toggle('full', k >= m); } };
-function setStep(n) { step = n; for (const d of document.querySelectorAll('[data-step]')) d.hidden = +d.dataset.step !== n; $('nStep').textContent = `第 ${n} 步，共 3 步`; $('dNewT').textContent = TITLE[n - 1]; $('nPrev').textContent = n === 1 ? '先不要' : '上一步'; $('nNext').hidden = n === 3; $('nGo').hidden = n !== 3; document.querySelector('.steps').scrollTop = 0; }
+function setStep(n) { step = n; for (const d of document.querySelectorAll('[data-step]')) d.hidden = +d.dataset.step !== n; $('nStep').textContent = `第 ${n} 步，共 3 步`; $('dNewT').textContent = TITLE[n - 1]; $('nPrev').textContent = n === 1 ? '再想想' : '上一步'; $('nNext').hidden = n === 3; $('nGo').hidden = n !== 3; document.querySelector('.steps').scrollTop = 0; }
 function next() { if (step === 1) for (const i of ['nName', 'nText']) if (!$(i).value.trim()) { $(i).value = ''; $(i).setCustomValidity(i === 'nName' ? '先在名牌上寫幾個字' : '留一句話給以後的自己'); $(i).reportValidity(); return false; } if (step === 2 && !readDate()) { toast('日期請選完年、月、日，或三個都留空'); return false; } if (step < 3) { setStep(step + 1); $('dNewT').focus({ preventScroll: true }); } return true; }
 $('nNext').onclick = next; $('nPrev').onclick = () => step === 1 ? $('dNew').close() : setStep(step - 1); $('nName').oninput = () => { $('nName').setCustomValidity(''); plate(); }; $('nText').oninput = () => { $('nText').setCustomValidity(''); plate(); }; $('nName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('nText').focus(); } };
 const opts = (el, t, a, b, d) => { const was = el.value, L = [`<option value="">${t}</option>`]; for (let i = a; i !== b + d; i += d) L.push(`<option value="${i}">${i} ${t}</option>`); el.innerHTML = L.join(''); el.value = was; if (el.selectedIndex < 0) el.value = ''; };
 opts($('nY'), '年', new Date().getFullYear(), 1920, -1); opts($('nM'), '月', 1, 12, 1); const dayList = () => opts($('nD'), '日', 1, new Date(+$('nY').value || 2000, +$('nM').value || 1, 0).getDate(), 1); dayList(); $('nY').onchange = $('nM').onchange = dayList;
 let when = ''; function readDate() { const [y, m, d] = ['nY', 'nM', 'nD'].map(i => $(i).value), n = [y, m, d].filter(Boolean).length; when = n === 3 ? `${y}-${m.padStart(2, 0)}-${d.padStart(2, 0)}` : ''; return n === 0 || n === 3; }
-/* 鍵盤打開時，視窗直接貼齊「還看得到的那一塊」。不能用 innerHeight 去減：手機工具列收放時，它跟版面高度會差一截 */
-const vv = window.visualViewport; let tall = 0, wide = 0; function kb() {
-  if (!vv) return; const e = document.activeElement, typing = !!e?.matches?.('textarea,input:not([type=range],[type=radio],[type=file])'), S = document.documentElement; if (wide !== innerWidth) { wide = innerWidth; tall = 0; } tall = Math.max(tall, vv.height); const up = typing && vv.scale < 1.05 && tall - vv.height > 120;
-  S.classList.toggle('kb', up); S.style.setProperty('--vt', (up ? Math.round(vv.offsetTop) : 0) + 'px'); S.style.setProperty('--vh', up ? Math.floor(vv.height) + 'px' : '100%'); if (up) requestAnimationFrame(() => e.scrollIntoView({ block: 'nearest' }));
-}
-if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); addEventListener('focusin', kb); addEventListener('focusout', () => setTimeout(kb, 60)); }
+/* 鍵盤：輸入欄一律放在畫面上半部，鍵盤蓋住下面空的地方，什麼都不搬。有些瀏覽器會連網頁一起縮短，所以打字時先記住原本的高度，後面的場景就不會跟著跳 */
+const typing = e => !!e?.matches?.('textarea,input:not([type=range],[type=radio],[type=file])'), H = v => document.body.style.setProperty('--H', v); let wide = innerWidth;
+addEventListener('focusin', e => { if (typing(e.target) && !document.body.style.getPropertyValue('--H')) H(innerHeight + 'px'); });
+addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.style.removeProperty('--H'); }, 450));
+addEventListener('resize', () => { if (wide !== innerWidth) { wide = innerWidth; document.body.style.removeProperty('--H'); } });
 const probe = f => new Promise(r => { const v = document.createElement('video'), u = URL.createObjectURL(f), end = x => { URL.revokeObjectURL(u); r(x); }; v.preload = 'metadata'; v.onloadedmetadata = () => end([v.duration, v.videoWidth, v.videoHeight]); v.onerror = () => end([-1]); v.src = u; setTimeout(() => end([0]), 6000); });
 /* 附加檔案：可以分好幾次加，合計五個；有一個不行，其他的照樣留著 */
 // 卡片形狀自動挑最接近原本的：16:9 或 3:2，直的或橫的。原檔不裁，卡片顯示中間那塊
@@ -283,8 +286,12 @@ async function receive(g, preview) { await saveNow(); const b = giftBall(g); asG
 async function endGuest(to) { guest = null; await openBall(to); }
 const keep = async () => { const b = guest.ball, h = homeOf(b); if (isFull(h)) { toast(`${h === HOLD ? '寄放的空間' : envOf(h).name}已經有 ${ROOM} 顆，放不下了。先刪掉一顆再收`); return null; } pull(); balls.push(b); dropEmpty(); keepSafe(); guest = null; inbox.clear(); dirty = true; await saveNow(); view(); return b; };
 $('gEnd').onclick = () => endGuest(guest.preview); $('gKeep').onclick = async () => { const b = await keep(); if (b) hello() || toast(isHeld(b) ? `先放在寄放的空間。解鎖「${envOf(b.hist[0].env).name}」後就能打開` : '收下了'); }; $('gBack').onclick = async () => { if (await keep()) hello(openNew) || openNew(); };
-$('bGet').onclick = () => { $('gErr').textContent = ''; $('gCode').value = ''; $('dGet').showModal(); };
-$('fGet').onsubmit = e => { e.preventDefault(); const g = readGift($('gCode').value); if (!g) { $('gErr').textContent = '找不到球。請確認貼上的是完整的一段文字。'; return; } $('dGet').close(); receive(g, null); };
+/* 共享記憶：貼上以後先認出是誰的哪一段，再決定要不要打開 */
+let found = null; function look(t, sure) { found = readGift(t); $('gAsk').hidden = !!found; $('gFound').hidden = $('gOpen').hidden = !found; $('gErr').textContent = !found && sure ? '這裡面沒有記憶。請確認複製的是朋友傳來的整則訊息。' : ''; if (!found) return; const h = found.h.at(-1); $('gFrom').textContent = found.f ? `${found.f}分享了一段記憶給你` : '有人分享了一段記憶給你'; $('gName').textContent = found.n || '未命名'; $('gState').textContent = `來自${envOf(h.env).name}`; $('gOpen').focus({ preventScroll: true }); }
+$('bGet').onclick = () => { $('gCode').value = ''; look(''); $('gPaste').hidden = !navigator.clipboard?.readText; $('dGet').showModal(); };
+$('gPaste').onclick = async () => { try { look(await navigator.clipboard.readText(), true); } catch { $('gErr').textContent = '手機沒有允許讀取剪貼簿。請長按下面的格子，選「貼上」。'; } };
+$('gCode').oninput = () => look($('gCode').value, $('gCode').value.length > 40);
+$('fGet').onsubmit = e => { e.preventDefault(); if (!found) look($('gCode').value, true); if (!found) return; const g = found; $('dGet').close(); receive(g, null); };
 
 const gl = $('gl');
 
@@ -300,7 +307,7 @@ $('places').onclick = e => { const p = e.target.closest('button')?.dataset.p; if
 function pickShelf(i) { sel = i; bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
 const stageAge = b => { const d = dirtNow(b); return d < .015 ? '亮著' : `舊\u00a0${Math.max(1, Math.round(d * 100))}%`; };
 $('cMore').onclick = () => { const h = $('cDel').hidden; $('cDel').hidden = !h; $('cMore').setAttribute('aria-expanded', h); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; };
-$('bShelf').onclick = () => openShelf(homeOf(cur)); $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel]) { list[sel].p = null; openBall(list[sel]); } };
+$('bShelf').onclick = () => openShelf(homeOf(cur)); $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel] && !busy) { list[sel].p = null; openBall(list[sel], true); } };
 $('cDel').onclick = async () => { const b = list[sel]; if (!b || busy) return; if (!$('cDel').dataset.sure) { $('cDel').dataset.sure = 1; $('cDel').textContent = '確定刪除，無法復原'; return; } balls = balls.filter(q => q !== b); if (cur === b) { dirty = false; cur = balls.at(-1); } if (!balls.length) { balls = [emptyBall()]; cur = balls[0]; }
   const i = sel; busy = true; document.body.classList.add('suck'); let stop = 0; try { await store.del(b.id); sync.removed(b.id); audio.swallow(); navigator.vibrate?.([12, 90, 18, 70, 26, 60, 40]); await Promise.race([kit.swallow(i), new Promise(r => { stop = setTimeout(r, 15000); })]); } finally { clearTimeout(stop); document.body.classList.remove('suck'); busy = false; }
   pose = new Map(list.map((x, n) => [x, kit.balls[n]]).filter(([x, k]) => x !== b && k).map(([x, k]) => [x, { p: [...k.p], q: [...k.q], v: [0, 0, 0], keepQ: 1 }])); await openShelf(); toast(`「${b.name}」不見了`); };
