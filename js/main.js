@@ -215,7 +215,8 @@ const BACK = { linked: '連結好了，之後兩種方式都能登入', taken: '
 const film = $('lgFilm'), WIDE = matchMedia('(orientation:landscape) and (min-width:560px)');
 function intro() {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches || navigator.connection?.saveData) return;
-  const src = `assets/intro/${WIDE.matches ? 'l' : 'p'}.${film.canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4'}`; if (film.getAttribute('src') === src) return; film.hidden = false; film.muted = true; film.setAttribute('src', src); film.play().catch(() => { });
+  const src = `assets/intro/${WIDE.matches ? 'l' : 'p'}.${film.canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4'}`; if (film.dataset.at === src) return; film.dataset.at = src; film.hidden = false; film.muted = true; const go = u => { if (film.dataset.at !== src) return; film.src = u; film.play().catch(() => { }); };
+  if ('GestureEvent' in window) fetch(src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => go(URL.createObjectURL(b))).catch(() => { }); else go(src); // Safari 只播能分段下載的影片，網站主機不支援，所以先整支抓下來
 }
 film.addEventListener('playing', () => { film.classList.add('on'); setTimeout(() => $('dLogin').open && film.classList.contains('on') && kit?.nap(true), 900); }); film.addEventListener('error', () => { film.classList.remove('on'); film.hidden = true; kit?.nap(false); });
 WIDE.addEventListener('change', () => { if ($('dLogin').open) intro(); }); document.addEventListener('visibilitychange', () => { if ($('dLogin').open && !film.hidden) document.hidden ? film.pause() : film.play().catch(() => { }); });
