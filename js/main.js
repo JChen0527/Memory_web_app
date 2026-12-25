@@ -211,7 +211,15 @@ addEventListener('click', async e => {
   } catch (x) { if (x.message === 'confirm_first') { toast('為了安全，請再登入一次'); api.login(sync.user.providers[0], 'confirm').catch(bad); } else bad(x); }
 });
 const BACK = { linked: '連結好了，之後兩種方式都能登入', taken: '這個帳號已經連到別的玩家', confirmed: '確認好了，五分鐘內可以到設定刪除帳號', cancelled: '沒有登入', failed: '登入沒有成功，請再試一次' };
-function gate(msg, retry) { $('lgErr').textContent = msg; $('lgRetry').hidden = !retry; $('lgApp').hidden = !(IN_APP && ways.includes('google')); if ($('dHello').open) $('dHello').close(); document.querySelectorAll('dialog[open]').forEach(d => d.id !== 'dLogin' && d.close()); if (!$('dLogin').open) $('dLogin').showModal(); syncNav(); }
+// 登入頁的短片：只有要登入的人才下載。播得起來才蓋上去並讓 3D 休息，播不了或要求減少動態時就看原本的場景
+const film = $('lgFilm'), WIDE = matchMedia('(orientation:landscape) and (min-width:560px)');
+function intro() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches || navigator.connection?.saveData) return;
+  const src = `assets/intro/${WIDE.matches ? 'l' : 'p'}.${film.canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4'}`; if (film.getAttribute('src') === src) return; film.hidden = false; film.muted = true; film.setAttribute('src', src); film.play().catch(() => { });
+}
+film.addEventListener('playing', () => { film.classList.add('on'); setTimeout(() => $('dLogin').open && film.classList.contains('on') && kit?.nap(true), 900); }); film.addEventListener('error', () => { film.classList.remove('on'); film.hidden = true; kit?.nap(false); });
+WIDE.addEventListener('change', () => { if ($('dLogin').open) intro(); }); document.addEventListener('visibilitychange', () => { if ($('dLogin').open && !film.hidden) document.hidden ? film.pause() : film.play().catch(() => { }); });
+function gate(msg, retry) { $('lgErr').textContent = msg; $('lgRetry').hidden = !retry; $('lgApp').hidden = !(IN_APP && ways.includes('google')); if ($('dHello').open) $('dHello').close(); document.querySelectorAll('dialog[open]').forEach(d => d.id !== 'dLogin' && d.close()); if (!$('dLogin').open) $('dLogin').showModal(); intro(); syncNav(); }
 $('dLogin').addEventListener('cancel', e => e.preventDefault()); $('dLogin').addEventListener('close', () => $('dLogin').showModal()); $('lgRetry').onclick = () => location.reload();
 // 調時間只給管理員。是不是管理員由後端判斷，這裡只決定要不要顯示；後端還沒開放時沒有帳號可分，先都看得到
 const canTime = () => noServer || !!sync.user?.admin, roleUI = () => { $('times').hidden = !canTime(); $('fogAdmin').hidden = !sync.user?.admin; if (!canTime()) { tod = null; snap = null; } };

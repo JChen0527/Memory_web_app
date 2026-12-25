@@ -68,7 +68,7 @@
 
 <dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" class="line" data-close>再想想</button><button class="gold">釘上去</button></div></form></dialog>
 
-<dialog id="dLogin"><div><h2 class="kai">摸亮</h2><p>把回憶收進玻璃球，摸亮了再走進去。</p></div><div><p id="lgErr" class="note" role="alert"></p><div id="hWays"></div><button type="button" id="lgRetry" class="gold" hidden>再試一次</button><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。換手機登入，回憶都還在。</p></div></dialog>
+<dialog id="dLogin"><video id="lgFilm" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" hidden></video><div><h2 class="kai">摸亮</h2><p>把回憶收進玻璃球，摸亮了再走進去。</p></div><div><p id="lgErr" class="note" role="alert"></p><div id="hWays"></div><button type="button" id="lgRetry" class="gold" hidden>再試一次</button><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。換手機登入，回憶都還在。</p></div></dialog>
 
 <dialog id="dSet" aria-labelledby="dSetT"><header><button type="button" class="round" data-close aria-label="關閉設定"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dSetT">設定</h2></header>
   <section><h3 class="kai">聲音</h3><label class="row"><span>環境聲</span><input id="volAmb" type="range" min="0" max="100"><output id="volAmbN"></output></label><label class="row"><span>音效</span><input id="volFx" type="range" min="0" max="100"><output id="volFxN"></output></label></section>
