@@ -250,12 +250,68 @@ def sdf(tag,fogobj,skip=()): # distance from any point to the nearest hard thing
     lab,_=nd.label(D_>.065); c=lab[int((1.4-Z0)/C),int((.2-Y0)/C),int((0-X0)/C)]; free=lab==c; near=nd.binary_dilation(free,np.ones((3,3,3))) # what the middle of the room can not reach is inside of something
     ins=nd.distance_transform_edt(~free)*C; S=np.where(free,D_,np.where(near&(D_<.065),0,-ins)); q=np.clip(np.round((S+.5)/1.8*255),0,255).astype('uint8'); q[1:]=q[1:]-q[:-1]
     b=zlib.compress(q.tobytes(),9); open(out_dir()+tag+'_sdf.bin','wb').write(b); print('RENDER sdf',tag,'tris',sum(map(len,F)),'solid %.2f'%(1-free.mean()),len(b)//1024,'KB',flush=True)
+NOCAST={'v','lf','mo','ground','fl','mp','snow','snowy','fog'}
+def casters(tag,fogobj): # what throws shadows: big things welded together and thinned out, repeated leaves kept once with a list of places
+    import zlib,struct,collections; dg=bpy.context.evaluated_depsgraph_get(); W=[];WF=[];n=0; I=collections.defaultdict(list); M={}; seen=collections.Counter(o.data.name for o in bpy.context.scene.objects if o.type=='MESH' and o.data)
+    CC=np.array([0,3.,1.5])
+    for it in dg.object_instances:
+        o=it.object; nm=o.name.split('.')[0]
+        if o.type not in('MESH','CURVE','FONT') or nm in NOCAST or (fogobj and o.original==fogobj) or not o.visible_shadow: continue
+        ms=[q.material for q in o.material_slots if q.material]
+        if ms and all(any(x.type=='BSDF_TRANSPARENT' for x in q.node_tree.nodes) or any(x.type=='BSDF_PRINCIPLED' and x.inputs['Transmission Weight'].default_value>.5 for x in q.node_tree.nodes) for q in ms): seen['glass:'+nm]+=1; continue
+        T=np.array(it.matrix_world); rep=o.type=='MESH' and seen[o.original.data.name]>5
+        if rep and o.original.data.name in M: 
+            if np.linalg.norm(T[:3,3]-CC)<19: I[o.original.data.name].append(T[:3,:4])
+            continue
+        me=o.to_mesh(); v=np.empty(len(me.vertices)*3,'f'); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); me.calc_loop_triangles(); f=np.empty(len(me.loop_triangles)*3,'i'); me.loop_triangles.foreach_get('vertices',f); f=f.reshape(-1,3); o.to_mesh_clear()
+        if not len(f): continue
+        if rep:
+            if len(f)>2500: # round things like stones do not need every facet
+                g=float((v.max(0)-v.min(0)).max())/18; u,inv=np.unique(np.round(v/g).astype('i8'),axis=0,return_inverse=True); inv=inv.reshape(-1); c=np.zeros((len(u),3)); np.add.at(c,inv,v); v=c/np.bincount(inv)[:,None]; f=inv[f]; f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]; f=np.unique(np.sort(f,1),axis=0)
+            M[o.original.data.name]=(v,f,nm)
+        if rep:
+            if np.linalg.norm(T[:3,3]-CC)<19: I[o.original.data.name].append(T[:3,:4])
+            continue
+        v=v@T[:3,:3].T+T[:3,3]; d=np.linalg.norm(v-CC,axis=1)
+        if d.min()>19 and np.linalg.norm(v.max(0)-v.min(0))<19: continue
+        ext=float(np.linalg.norm(v.max(0)-v.min(0))); g=min(.045,max(.006,ext*.02))*float(__import__('os').environ.get('CASTG','1')); q=np.round(v/g).astype('i8'); u,inv=np.unique(q,axis=0,return_inverse=True); inv=inv.reshape(-1)
+        if len(u)<len(v)*.8: c=np.zeros((len(u),3)); np.add.at(c,inv,v); c/=np.bincount(inv)[:,None]; v,f=c,inv[f]; f=f[(f[:,0]!=f[:,1])&(f[:,1]!=f[:,2])&(f[:,0]!=f[:,2])]; f=np.unique(np.sort(f,1),axis=0)
+        W.append(v); WF.append(f+n); n+=len(v)
+    parts=[]
+    if W: parts.append((np.concatenate(W),np.concatenate(WF),[np.eye(4)[:3,:4]],'world'))
+    for k,(v,f,nm) in M.items():
+        if I[k]: parts.append((v,f,I[k],nm))
+    b=struct.pack('<I',len(parts)); drawn=0
+    for v,f,inst,nm in parts:
+        lo,hi=v.min(0),v.max(0); sc=float((hi-lo).max())/65000 or 1e-6; q=np.clip(np.round((v-lo)/sc),0,65535).astype('<u2'); f=f[np.argsort(f[:,0])]; ix=f.reshape(-1).astype('<i4'); dl=np.diff(ix,prepend=0).astype('<i4'); dv=q.copy(); dv[1:]=q[1:]-q[:-1]
+        b+=struct.pack('<III4f',len(q),len(ix),len(inst),*lo,sc)+dl.tobytes()+np.asarray(inst,'<f4').tobytes()+dv.T.tobytes(); b+=b'\0'*(-len(b)%4); drawn+=len(f)*len(inst)
+    z=zlib.compress(b,9); open(out_dir()+tag+'_cast.bin','wb').write(z); print('RENDER cast',tag,[(nm,len(f),len(i)) for v,f,i,nm in parts],'drawn',drawn,len(z)//1024,'KB',{k:c for k,c in seen.items() if k.startswith('glass')},flush=True)
+def live(tag,w,h,spp,L,ex,fogobj): # surface colour, surface direction, and the sunlight that already bounced: the rest is lit live
+    import OpenEXR,json; from PIL import Image; s=bpy.context.scene; bg=s.world.node_tree.nodes['Background']; cy=s.cycles; vl=bpy.context.view_layer
+    for a in('use_pass_diffuse_color','use_pass_transmission_color','use_pass_normal'): setattr(vl,a,True)
+    if fogobj: fogobj.hide_render=True
+    [setattr(q,'hide_render',True) for q in FILL]; L.hide_render=False; bg.inputs[1].default_value=0; o=(cy.max_bounces,cy.samples,s.render.image_settings.file_format); cy.max_bounces=0; cy.samples=spp; s.view_settings.exposure=0
+    im=s.render.image_settings; im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; s.render.resolution_x=w; s.render.resolution_y=h; p=out_dir()+tag+'_live.exr'; render(p); im.file_format='PNG'; im.color_depth='8'
+    ch=OpenEXR.File(p,separate_channels=True).channels(); g=lambda n,c='RGB': np.stack([next(v.pixels for k,v in ch.items() if k.endswith(n+'.'+x)) for x in c],-1).astype('f'); enc=lambda x: np.where(x<=.0031308,12.92*x,1.055*np.clip(x,1e-9,None)**(1/2.4)-.055); lin=lambda x: np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4); sv=lambda a,n: Image.fromarray((np.clip(a,0,1)*255+.5).astype('uint8')).save(out_dir()+tag+'_'+n+'.png')
+    alb=g('DiffCol')+g('TransCol'); nor=g('Normal','XYZ'); d=np.clip(g('Combined'),0,None)*2**ex; sv(enc(np.clip(alb,0,1)),'alb'); sv(nor*.5+.5,'nrm')
+    B=lin(np.asarray(Image.open(out_dir()+tag+'_sun.png').convert('RGB')).astype('f')/255)*4; print(B.shape,d.shape)
+    if B.shape==d.shape:
+        dz=OpenEXR.File(out_dir()+tag+'_z.exr').channels(); T=1.
+        if fogobj:
+            zz=(dz.get('RGB') or dz.get('RGBA')).pixels[:,:,0] if('RGB' in dz or 'RGBA' in dz) else dz['R'].pixels; dn=fogobj.data.materials[0].node_tree.nodes; dn=next(x for x in dn if x.type=='VOLUME_SCATTER').inputs['Density'].default_value; T=np.exp(-np.where(zz<=0,60,zz)*dn)[...,None]
+        from scipy import ndimage as nd
+        r=np.clip(B-d*T,0,None); r=np.stack([nd.gaussian_filter(nd.median_filter(r[...,i],5),2.2) for i in range(3)],-1); sv(enc(r/4),'ind'); sv(enc(d/4),'dir')
+    e=json.load(open(out_dir()+tag+'_env.json')); e['E']=[round(L.data.energy*c*2**ex/math.pi,4) for c in L.data.color]; e['fog']=round(float(dn) if fogobj else .004,4); json.dump(e,open(out_dir()+tag+'_env.json','w')); os_rm(p); print('RENDER live',tag,e['E'],flush=True); cy.max_bounces,cy.samples,im.file_format=o
+def os_rm(p):
+    import os; os.remove(p)
 def out_dir(): return '/home/user/render/env/'
 def bake_env(tag,w,h,spp,L,amb,gz,solids,cam=((0,-6.3,2.7),(0,0,1.25)),fogobj=None,modes='sun,amb,pano,depth,map',ex=0,fstop=None,extra=None):
     import json,time,OpenEXR
     s=bpy.context.scene; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.cycles.sample_clamp_indirect=4; bg=s.world.node_tree.nodes['Background']; c=camera(*cam,math.radians(35)) if not fstop else camera(*cam,math.radians(35),fstop,6.6); mo=modes.split(','); out=f'/home/user/render/env/{tag}_'
     d=Vector((0,0,-1)); d.rotate(L.rotation_euler); sd=-d
     if 'sdf' in mo: sdf(tag,fogobj)
+    if 'cast' in mo: casters(tag,fogobj)
+    if 'live' in mo: live(tag,w,h,spp,L,ex,fogobj)
     if 'map' in mo:
         dg=bpy.context.evaluated_depsgraph_get(); n=96; A=np.zeros((n,n,3),'uint8'); R=random.Random(1); t=time.time(); 
         if fogobj: fogobj.hide_viewport=True; bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get()

@@ -1,0 +1,1 @@
+cd /home/user/render; for p in "forest city" "snow hollow" "shop cabin"; do for e in $p; do v/bin/python e_$e.py 624 1350 16 cast,live 2>&1 | grep --line-buffered -E "RENDER|Error" >> live.log & done; wait; done; echo ALLDONE >> live.log
