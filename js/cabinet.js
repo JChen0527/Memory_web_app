@@ -23,7 +23,7 @@ const open1 = f => new Promise(ok => { const s = typeof f === 'string', vid = !s
 async function show() {
   const L = mine(), c = L[idx = Math.max(0, Math.min(idx, L.length - 1))], my = ++live; drop(); asp = 1.5;
   for (const b of $('fcKinds').children) { const on = +b.dataset.k === kind; b.setAttribute('aria-pressed', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-  $('fcNone').hidden = !!c; $('fcName').textContent = c ? names[kind] : '還沒遇到'; $('fcFrom').textContent = !c ? '放進照片或影片，每張有一成的機會是閃卡' : c.sample ? '樣張，只有管理員看得到' : `${c.ball.name}${c.dirt > .02 ? `　球舊\u00a0${Math.round(c.dirt * 100)}%，擦亮會更閃` : ''}`;
+  $('fcNone').hidden = !!c; $('fcName').textContent = c ? names[kind] : '還沒遇到'; $('fcFrom').textContent = !c ? '放進照片或影片，每張有 1% 的機會是閃卡' : c.sample ? '樣張，只有管理員看得到' : `${c.ball.name}${c.dirt > .02 ? `　球舊\u00a0${Math.round(c.dirt * 100)}%，擦亮會更閃` : ''}`;
   $('fcPage').hidden = L.length < 2; $('fcN').textContent = `${idx + 1}／${L.length}`; $('fcGo').hidden = !c || !!c.sample; if (!c) return size();
   const s = await open1(c.file); if (my !== live) { if (s.u) URL.revokeObjectURL(s.u); return; } url = s.u; if (!s.el) { $('fcFrom').textContent = '這張打不開'; return size(); }
   src = { ...s, dirt: c.dirt || 0 }; asp = fitOf(s.r); if (s.video) s.el.play().catch(() => { }); upload(); size();

@@ -258,7 +258,8 @@ let when = ''; function readDate() { const [y, m, d] = ['nY', 'nM', 'nD'].map(i 
 /* 鍵盤：輸入欄一律放在畫面上半部，鍵盤蓋住下面空的地方，什麼都不搬。有些瀏覽器會連網頁一起縮短，所以打字時先記住原本的高度，後面的場景就不會跟著跳 */
 const typing = e => !!e?.matches?.('textarea,input:not([type=range],[type=radio],[type=file])'), H = v => document.body.style.setProperty('--H', v); let wide = innerWidth;
 addEventListener('focusin', e => { if (typing(e.target) && !document.body.style.getPropertyValue('--H')) H(innerHeight + 'px'); });
-addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.style.removeProperty('--H'); }, 450));
+const letGo = () => setTimeout(() => { if (typing(document.activeElement)) return; document.body.style.removeProperty('--H'); if (scrollY || document.body.scrollTop) { scrollTo(0, 0); document.body.scrollTop = 0; } }, 450); // 鍵盤收起後，把被推上去的頁面放回來
+addEventListener('focusout', letGo); document.addEventListener('close', letGo, true); document.addEventListener('visibilitychange', letGo);
 addEventListener('resize', () => { if (wide !== innerWidth) { wide = innerWidth; document.body.style.removeProperty('--H'); } });
 const probe = f => new Promise(r => { const v = document.createElement('video'), u = URL.createObjectURL(f), end = x => { URL.revokeObjectURL(u); r(x); }; v.preload = 'metadata'; v.onloadedmetadata = () => end([v.duration, v.videoWidth, v.videoHeight]); v.onerror = () => end([-1]); v.src = u; setTimeout(() => end([0]), 6000); });
 /* 附加檔案：可以分好幾次加，合計五個；有一個不行，其他的照樣留著 */
