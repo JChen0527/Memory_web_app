@@ -109,7 +109,7 @@ async function enter() {
   mix(); tip(-1);
   $('inText').textContent = [cur.name, cur.text, cur.date, cur.from].filter(Boolean).join('，'); $('inState').textContent = d > .04 ? `還沒清乾淨，雜訊\u00a0${Math.max(1, Math.round(d * 100))}%` : ''; await go('inside', '正在走進去');
 }
-async function leave() { if (busy) return; silence(); sounds = []; const o = { ball: ballOpt(cur), mask: prog >= 1 ? null : cur.mask, home: homeOf(cur) }; kit.opt.ball = o.ball; kit.opt.mask = o.mask; await go(o.home); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
+async function leave() { if (busy) return; silence(); sounds = []; const o = { ball: ballOpt(cur), mask: prog >= 1 ? null : cur.mask, home: homeOf(cur) }; kit.opt.ball = o.ball; kit.opt.mask = o.mask; const fx = kit.keepIn(); if (fx) { document.body.classList.add('suck'); audio.exit(); navigator.vibrate?.(10); } await go(o.home, '', fx ? 4000 : 220); if (fx) { busy = true; try { await within(kit.surface(), 5000); } finally { document.body.classList.remove('suck'); busy = false; syncNav(); } } urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 $('bOut').onclick = leave; $('bEnter').onclick = $('gIn').onclick = enter;
 /* 摸到完全乾淨 */
 function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; cur.last = Date.now(); audio.chime(); setTimeout(() => { setClean(false); hint('亮了，輕點球走進去'); }, 1700); save(); ui(); }
@@ -332,8 +332,8 @@ addEventListener('hashchange', () => location.reload());
 let rubV = 0; setInterval(() => { audio.rub(cur && envOf(cur.hist.at(-1).env), rubV); rubV *= .45; if (rubV < .02) rubV = 0; }, 100);
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden) saveNow(); else if (cur) { tick(); ui(); } }); addEventListener('pagehide', saveNow); setInterval(() => { tick(); ui(); }, 60000);
 addEventListener('pointerdown', () => cur && audio.start(envOf(cur.hist.at(-1).env)), { passive: true }); addEventListener('click', e => { if (pref.sense && !e.target.closest('#setSense')) kit?.motion(); }, { once: true });
-const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent = '這個瀏覽器無法顯示 3D 畫面，請換 Safari 或 Chrome 試試。'; };
-(async () => {
+const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent = '這個瀏覽器無法顯示 3D 畫面，請換 Chrome 試試。'; };
+if (!window.__gate) (async () => {
   await store.init(); balls = (await store.all()).map(migrate);
   balls = balls.filter(b => { const demo = SAMPLE[b.id] && b.name === SAMPLE[b.id]; if (demo) store.del(b.id); return !demo; }); if (!balls.length) balls = [emptyBall()]; // 舊版附的示範球收掉，改過名字的留著
   const own = balls.filter(b => !b.sample), due = own.filter(b => dirtNow(b) > .25).sort((a, b) => dirtNow(b) - dirtNow(a))[0], g = readGift(inbox.read()); let b = due || own.at(-1) || balls.at(-1); if (g) { b = giftBall(g); asGuest(b, null); }

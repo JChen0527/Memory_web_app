@@ -1,0 +1,9 @@
+module.exports = async ({ p, log, ev, wait }) => { // 球吐出來前後，背景要停在同一個角度：比對球下方的地面。OLD=檔案 可以換成另一版的 kit 對照
+  if (process.env.OLD) { await p.route('**/moliang-kit.js', r => r.fulfill({ path: process.env.OLD, contentType: 'text/javascript' })); await p.reload(); await wait('window.__ok'); }
+  const [w, h] = (process.env.Z || '360,580').split(','); await p.setViewportSize({ width: +w, height: +h }); await p.click('#bShelf'); await wait("__ml.mode==='room'"); await p.click('#places [data-p=forest]'); await p.waitForTimeout(600); await wait("__ml.mode==='room'||__ml.mode==='hollow'"); await ev('__ml.kit.step(60)');
+  const xy = await ev("(()=>{const q=__ml.kit.at(__ml.kit.balls[0].p),c=document.getElementById('gl');return[q[0]*c.clientWidth,q[1]*c.clientHeight]})()"); await p.mouse.click(...xy); await p.waitForTimeout(200);
+  await ev("window.requestAnimationFrame=()=>0;document.getElementById('cOpen').click()"); await p.waitForTimeout(400); await ev('__ml.kit.step(90,1/60)'); await wait("__ml.mode==='forest'"); await p.waitForTimeout(300);
+  await ev(`window.snap=k=>{__ml.kit.step(k,1/60);const g=document.getElementById('gl'),c=document.createElement('canvas');c.width=90;c.height=145;const x=c.getContext('2d');x.drawImage(g,0,0,90,145);const d=x.getImageData(0,0,90,145).data,o=[];for(let i=0;i<d.length;i+=4)o.push(d[i]+d[i+1]+d[i+2]);return o};
+   window.shift=(a,b)=>{let best=1e9,at=0;for(let s=-14;s<=14;s++){let e=0,n=0;for(let y=112;y<130;y++)for(let x=2;x<88;x++){e+=Math.abs(a[y*90+x]-b[(y+s)*90+x]);n++;}if(e/n<best){best=e/n;at=s;}}return at}`);
+  await ev('window.A=[];for(const k of [24,22,14,14,14,16,20,60,60,60])A.push(snap(k))'); require('fs').writeFileSync(__dirname + '/out/steady.json', JSON.stringify(await ev('A'))); const r = await ev('A.slice(0,-1).map(a=>shift(a,A[A.length-1]))'); log(r.slice(2).every(x => Math.abs(x) <= 1) ? 'background steady' : 'BACKGROUND MOVES', 'shift in 1/145 of the height, frame by frame:', r.join(' '));
+};

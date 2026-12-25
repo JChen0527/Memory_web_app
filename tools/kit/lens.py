@@ -19,7 +19,7 @@ def apply(s):
  // how far back the ball has to stand to take up about two thirds of the height of a wide frame
  const standoff=y0=>{const sa=cv.clientWidth/cv.clientHeight,b=balls[0];if(many||!b||sa<1.05)return null;y0=y0??b.p[1];const z=b.r*sa/PA/(.68*C.fov[1]),p=y=>proj([b.p[0],y,ground(b.p[0],y)+b.r])[2];if(p(y0)>=z*.94)return null;let y=y0;const far=(E.box?E.box[3]-b.r:4.4)-.1;while(y<far&&p(y)<z)y+=.05;return y-y0>.15?y:null;};
  function lensOut(dt){const w=cv.clientWidth,h=cv.clientHeight,sa=w/h,b=balls[0];
-  if(many||sa<=PA){LY=0;}else if(b&&!P.on){const half=PA/sa/2,q=st.cleaning?proj(b.p)[1]:proj([b.p[0],b.p[1],Math.min(b.p[2],ground(b.p[0],b.p[1])+b.r)])[1],m=.5-half,t=clamp(q-.5-half*.04,-m,m);LY=dt&&!still.matches&&Math.abs(t-LY)>1e-4?(wake=Math.max(wake,T-3),LY+(t-LY)*(1-Math.exp(-dt*4))):t;}
+  if(many||sa<=PA){LY=0;}else if(b&&!P.on&&b.p[2]>-50){const half=PA/sa/2,q=st.cleaning?proj(b.p)[1]:proj([b.p[0],b.p[1],Math.min(b.p[2],ground(b.p[0],b.p[1])+b.r)])[1],m=.5-half,t0=clamp(q-.5-half*.04,-m,m),off=t0-LY,db=half*.12,t=!dt||st.cleaning?t0:Math.abs(off)<db?LY:t0-Math.sign(off)*db;LY=dt&&!still.matches&&Math.abs(t-LY)>1e-4?(wake=Math.max(wake,T-3),LY+(t-LY)*(1-Math.exp(-dt*4))):t;}
   if(!many&&b&&!st.cleaning&&st.zoom===0&&Math.abs(sa-sa0)>.02){if(sa0){const y=standoff(b.home??b.p[1]);if(y!=null){b.home=b.home??b.p[1];roll={y,t:3,q:[...b.q]};}else if(b.home!=null){roll={y:b.home,t:3,q:[...b.q]};b.home=null;}}sa0=sa;}
   if(drag&&b)b.home=null;if(roll&&b){if(drag||st.cleaning||(roll.t-=dt)<0||Math.abs(roll.y-b.p[1])<.06)roll=null;else if(dt){rest=0;wake=T;b.q=[...roll.q];b.w=[0,0,0];b.v[0]*=.8;b.v[1]+=(clamp((roll.y-b.p[1])*2.2,-3.4,3.4)-b.v[1])*Math.min(1,dt*7);}}}
  function swallow(i)""")
