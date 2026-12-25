@@ -1,0 +1,7 @@
+module.exports = async ({ p, log, S, ev, wait }) => { // 刪除一顆：黑洞把它吸走，其他的留在原位；資料真的不見
+  await p.waitForTimeout(800); await p.click('#bShelf'); await wait("__ml.mode==='room'"); await p.click('#places [data-p=all]'); await p.waitForTimeout(900); await wait("__ml.mode==='room'"); await ev('__ml.kit.step(120)');
+  const at = () => ev('JSON.stringify(__ml.kit.balls.map(b=>[b.name,...b.p.map(x=>+x.toFixed(2))]))'); log('before', await at()); const xy = await ev("(()=>{const q=__ml.kit.at(__ml.kit.balls[0].p);return[q[0]*innerWidth,q[1]*innerHeight]})()"); await p.mouse.click(...xy); await p.waitForTimeout(400); log('card', await ev("document.getElementById('cName').textContent"));
+  await p.click('#cDel'); await ev("document.getElementById('gl').style.pointerEvents='none';window.__raf=window.requestAnimationFrame"); await p.click('#cDel'); for (let i = 0; i < 12; i++) { await p.waitForTimeout(i ? 450 : 700); await S('hole' + i); }
+  log('done', await wait("!document.body.classList.contains('suck')")); await wait("__ml.mode==='room'"); await p.waitForTimeout(1200); log('after', await at()); await S('hole_end'); log('toast', await ev("document.getElementById('toast').textContent"), 'gl', await ev("document.getElementById('gl').getContext('webgl2').getError()"));
+  log('saved', await ev("new Promise(k=>{const q=indexedDB.open('moliang',1);q.onsuccess=()=>{const r=q.result.transaction('balls').objectStore('balls').getAllKeys();r.onsuccess=()=>k(r.result.join())}})"));
+};
