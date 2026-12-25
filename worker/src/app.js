@@ -1,0 +1,37 @@
+import { Fail, HEAD, json, body, read, sameSite } from './http.js';
+import * as auth from './auth.js';
+import * as session from './session.js';
+import { open, sweep, LIMIT } from './db.js';
+const FRESH = 5 * 6e4;
+async function limit(rl, key) { if (rl && !(await rl.limit({ key })).success) throw new Fail(429, 'slow_down'); }
+export function makeApp(P = auth.PROVIDERS) {
+  async function route(req, env) {
+    const url = new URL(req.url), m = req.method, [, , a, b, c, d] = url.pathname.split('/'), is = (x, n) => m === x && url.pathname.split('/').length === n + 2;
+    if (a === 'health' && is('GET', 1)) return json({ ok: true });
+    if (!env.DB || !env.FILES || !env.MASTER_KEYS || !env.SUB_PEPPER) return json({ error: 'backend_off' }, 503); // 還沒設定密鑰前，後端整個不開
+    if (m !== 'GET') sameSite(req, url); const ip = req.headers.get('CF-Connecting-IP') || 'local';
+    if (a === 'auth') {
+      await limit(env.RL_AUTH, ip); if (is('POST', 3) && c === 'start') { const o = await body(req, 200), r = await auth.start(env, url, P, b, o.mode, await session.find(env, req)); return json({ url: r.url }, 200, [r.cookie]); }
+      if (is('GET', 3) && c === 'callback') return auth.callback(env, req, url, P, b); throw new Fail(404, 'not_found');
+    }
+    await limit(env.RL_API, ip);
+    if (a === 'me' && is('GET', 1)) { const s = await session.find(env, req), providers = auth.available(env, P); return json(s ? { user: await (await open(env, s.user)).me(), providers, confirmed: Date.now() - s.authAt < FRESH } : { user: null, providers }); }
+    if (a === 'logout' && is('POST', 1)) { const s = await session.find(env, req); if (s) await session.end(env, s.user.id, s.sid); return json({ ok: true }, 200, [session.clear()]); }
+    const s = await session.need(env, req), uid = s.user.id;
+    if (a === 'sessions') { if (is('GET', 1)) return json({ sessions: await session.list(env, uid, s.sid) }); if (is('DELETE', 1)) { await session.endOthers(env, uid, s.sid); return json({ ok: true }); } if (is('DELETE', 2)) { await session.end(env, uid, b); return json({ ok: true }); } }
+    const db = await open(env, s.user);
+    if (a === 'me' && is('PATCH', 1)) { await db.rename(await body(req, 500)); return json({ ok: true }); }
+    if (a === 'me' && is('DELETE', 1)) { if (Date.now() - s.authAt > FRESH) throw new Fail(403, 'confirm_first'); await db.destroy(); await auth.log(env, 'delete_account'); return json({ ok: true }, 200, [session.clear()]); }
+    if (a === 'balls') {
+      if (is('GET', 1)) { const n = Number(url.searchParams.get('since') || 0); if (!Number.isSafeInteger(n) || n < 0) throw new Fail(400, 'bad_since'); return json(await db.balls(n)); }
+      if (is('PUT', 2)) return json(await db.put(b, await body(req))); if (is('DELETE', 2)) { await db.remove(b); return json({ ok: true }); }
+      if (is('POST', 4) && c === 'media') return json(await db.attach(b, Number(d), (req.headers.get('Content-Type') || '').split(';')[0], await read(req, LIMIT.file)), 201);
+    }
+    if (a === 'media') { if (is('GET', 2)) { const f = await db.file(b); return new Response(f.body, { headers: { ...HEAD, 'Content-Type': f.type, 'Content-Length': f.size, 'Content-Disposition': 'attachment' } }); } if (is('DELETE', 2)) { await db.detach(b); return json({ ok: true }); } }
+    throw new Fail(404, 'not_found');
+  }
+  return {
+    async fetch(req, env) { try { return await route(req, env); } catch (e) { if (e instanceof Fail) return json({ error: e.code, ...e.more }, e.status); console.error(e.name, String(e.message).slice(0, 200)); return json({ error: 'server' }, 500); } },
+    async scheduled(_, env) { if (!env.DB) return; const now = Date.now(); await env.DB.batch([session.purge(env, now), env.DB.prepare('DELETE FROM logins WHERE expires < ?').bind(now), env.DB.prepare('DELETE FROM events WHERE at < ?').bind(now - 90 * 864e5)]); await sweep(env); }
+  };
+}

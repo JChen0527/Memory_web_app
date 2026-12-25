@@ -7,10 +7,14 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "test:api": "node tests/api/run.mjs",
     "dev": "npm run build && wrangler dev --port 8787",
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "4.177.0"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
   }
 }
