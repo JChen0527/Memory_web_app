@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>摸亮：產生金鑰</title><link rel="stylesheet" href="keys.css"></head><body><main>
+<h1>產生金鑰</h1><p>金鑰只在這台手機上產生，不會傳出去，關掉這頁就不見。</p>
+<ol><li>按「產生」</li><li>兩把都先存進密碼管理器</li><li>再各自貼進 Cloudflare，類型選 Secret</li></ol>
+<p class="warn">遺失金鑰，所有回憶都打不開。不要貼到對話、GitHub 或傳給別人。上線後不要再換。</p>
+<button id="make">產生</button>
+<section id="out" hidden><h2>MASTER_KEYS</h2><textarea id="k1" readonly rows="3" aria-label="MASTER_KEYS"></textarea><button data-copy="k1">複製 MASTER_KEYS</button><h2>SUB_PEPPER</h2><textarea id="k2" readonly rows="2" aria-label="SUB_PEPPER"></textarea><button data-copy="k2">複製 SUB_PEPPER</button></section>
+</main><script type="module" src="js/keys.js"></script></body></html>

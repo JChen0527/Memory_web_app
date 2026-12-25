@@ -2,6 +2,7 @@ import { Fail, HEAD, json, body, read, sameSite } from './http.js';
 import * as auth from './auth.js';
 import * as session from './session.js';
 import { open, sweep, LIMIT } from './db.js';
+import { ready } from './schema.js';
 const FRESH = 5 * 6e4;
 async function limit(rl, key) { if (rl && !(await rl.limit({ key })).success) throw new Fail(429, 'slow_down'); }
 export function makeApp(P = auth.PROVIDERS) {
@@ -9,7 +10,7 @@ export function makeApp(P = auth.PROVIDERS) {
     const url = new URL(req.url), m = req.method, [, , a, b, c, d] = url.pathname.split('/'), is = (x, n) => m === x && url.pathname.split('/').length === n + 2;
     if (a === 'health' && is('GET', 1)) return json({ ok: true });
     if (!env.DB || !env.FILES || !env.MASTER_KEYS || !env.SUB_PEPPER) return json({ error: 'backend_off' }, 503); // 還沒設定密鑰前，後端整個不開
-    if (m !== 'GET') sameSite(req, url); const ip = req.headers.get('CF-Connecting-IP') || 'local';
+    if (m !== 'GET') sameSite(req, url); await ready(env.DB); const ip = req.headers.get('CF-Connecting-IP') || 'local';
     if (a === 'auth') {
       await limit(env.RL_AUTH, ip); if (is('POST', 3) && c === 'start') { const o = await body(req, 200), r = await auth.start(env, url, P, b, o.mode, await session.find(env, req)); return json({ url: r.url }, 200, [r.cookie]); }
       if (is('GET', 3) && c === 'callback') return auth.callback(env, req, url, P, b); throw new Fail(404, 'not_found');
@@ -32,6 +33,6 @@ export function makeApp(P = auth.PROVIDERS) {
   }
   return {
     async fetch(req, env) { try { return await route(req, env); } catch (e) { if (e instanceof Fail) return json({ error: e.code, ...e.more }, e.status); console.error(e.name, String(e.message).slice(0, 200)); return json({ error: 'server' }, 500); } },
-    async scheduled(_, env) { if (!env.DB) return; const now = Date.now(); await env.DB.batch([session.purge(env, now), env.DB.prepare('DELETE FROM logins WHERE expires < ?').bind(now), env.DB.prepare('DELETE FROM events WHERE at < ?').bind(now - 90 * 864e5)]); await sweep(env); }
+    async scheduled(_, env) { if (!env.DB || !env.FILES) return; await ready(env.DB); const now = Date.now(); await env.DB.batch([session.purge(env, now), env.DB.prepare('DELETE FROM logins WHERE expires < ?').bind(now), env.DB.prepare('DELETE FROM events WHERE at < ?').bind(now - 90 * 864e5)]); await sweep(env); }
   };
 }
