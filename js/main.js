@@ -1,5 +1,5 @@
-import { ENVS, envOf, envId, ageCurve, skinAge, lightAt, clamp } from './world.js';
-import { store, encodeGift, decodeGift } from './store.js';
+import { ENVS, envOf, envId, ageCurve, FULL, lightAt, clamp } from './world.js';
+import { store, seedOf, encodeGift, decodeGift } from './store.js';
 import { audio } from './audio.js';
 const $ = id => document.getElementById(id), DAY = 864e5, MASK = 256 * 128, IDS = ENVS.map(e => e.id);
 
@@ -8,30 +8,36 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const fresh = o => ({ id: uid(), name: '', text: '', from: '', date: '', made: Date.now(), last: Date.now(), polish: 0, hist: [{ env: 'forest', days: 0 }], mask: null, medias: [], sent: [], q: null, ...o });
 const SAMPLE = { 'sample-a': '外婆的豆花', 'sample-b': '第一次看海', 'sample-c': '那場雪' }, PHOTO = { 'sample-a': 'assets/photo.webp' };
 const samples = () => { const n = Date.now(); return [
-  fresh({ id: 'sample-c', sample: 1, name: SAMPLE['sample-c'], made: n - 3, text: '下雪了，我們誰都沒說話', hist: [{ env: 'forest', days: 40 }, { env: 'snow', days: 60 }] }),
-  fresh({ id: 'sample-b', sample: 1, name: SAMPLE['sample-b'], made: n - 2, text: '第一次一起看海的那天', hist: [{ env: 'city', days: 20 }, { env: 'forest', days: 45 }] }),
-  fresh({ id: 'sample-a', sample: 1, name: SAMPLE['sample-a'], made: n - 1, text: '外婆說，豆花要趁熱吃', hist: [{ env: 'city', days: 45 }] })]; };
+  fresh({ id: 'sample-c', sample: 1, name: SAMPLE['sample-c'], made: n - 3, text: '下雪了，我們誰都沒說話', hist: [{ env: 'forest', days: 9 }, { env: 'snow', days: 14 }] }),
+  fresh({ id: 'sample-b', sample: 1, name: SAMPLE['sample-b'], made: n - 2, text: '第一次一起看海的那天', hist: [{ env: 'city', days: 7 }, { env: 'forest', days: 24 }] }),
+  fresh({ id: 'sample-a', sample: 1, name: SAMPLE['sample-a'], made: n - 1, text: '外婆說，豆花要趁熱吃', hist: [{ env: 'city', days: 9 }] })]; };
 const migrate = b => { b.hist = b.hist.map(h => ({ env: envId(h.env), days: h.days })); if (!b.name) b.name = SAMPLE[b.id] || '未命名'; if (!b.medias) b.medias = b.media ? [b.media] : []; delete b.media; if (b.mask && b.mask.length !== MASK) b.mask = null; return b; };
 let balls = [], cur = null, guest = null, kit = null, mode = '', busy = false, prog = 0, dirty = false, saveT = 0;
-const effDays = b => Math.min(400, b.hist.at(-1).days + (b.sample ? 0 : Math.max(0, Date.now() - b.last) / DAY / (1 + b.polish * 1.5)));
+// 放著就會變舊：不管上次清到哪裡，FULL 天後就完全舊了
+const away = b => Math.max(0, Date.now() - b.last) / DAY, effDays = b => Math.min(400, b.hist.at(-1).days + away(b));
+const regrown = d => d < .5 ? d * .15 : Math.pow(d / FULL, .6) * 1.1; // 放了 d 天，清乾淨的地方會長回多少
+const maskNow = b => { if (!b.mask) return null; const a = regrown(away(b)) * 255; if (a < .5) return b.mask; let any = 0; const m = b.mask.map(v => { v = v > a ? v - a : 0; any |= v; return v; }); return any ? m : null; };
 const live = b => b.hist.map((h, i) => i === b.hist.length - 1 ? { ...h, days: effDays(b) } : h);
-const skinOf = hist => { const t = hist.at(-1), u = hist.at(-2); return { k: envOf(t.env).kind, age: skinAge(t.days), k2: u && u.env !== t.env ? [envOf(u.env).kind, skinAge(u.days)] : null }; };
+const skinOf = hist => { const t = hist.at(-1), u = hist.at(-2); return { k: envOf(t.env).kind, age: ageCurve(t.days), k2: u && u.env !== t.env ? [envOf(u.env).kind, ageCurve(u.days)] : null }; };
 const maskProg = m => { if (!m) return 0; let a = 0; for (let i = 0; i < m.length; i += 16) a += clamp((m[i] / 255 - .25) / .45); return a / (m.length / 16); };
 // 還有多少沒清乾淨：走進球裡時的雜訊就用這個量
-const dirtOf = (hist, p) => hist.reduce((d, h) => Math.max(d, clamp((skinAge(h.days) - .40) / .2)), 0) * (1 - p);
-const dLabel = d => d < 1 ? '剛剛' : d < 60 ? Math.round(d) + '\u00a0天' : Math.round(d / 30) + '\u00a0個月';
-const stage = (hist, p) => { const h = hist.at(-1), a = ageCurve(h.days); return dirtOf(hist, 0) < .05 ? '還很亮' : envOf(h.env).stages[a < .36 ? 0 : a < .58 ? 1 : a < .86 ? 2 : 3] + (p > .02 ? `，清了\u00a0${Math.min(99, Math.round(p * 100))}%` : ''); };
+const dirtOf = (hist, p) => hist.reduce((d, h) => Math.max(d, clamp((ageCurve(h.days) - .16) / .4)), 0) * (1 - p);
+const dLabel = d => d < 1 ? '剛剛' : d < 30 ? Math.round(d) + '\u00a0天' : Math.round(d / 30) + '\u00a0個月';
+const stage = (hist, p) => { const h = hist.at(-1), a = ageCurve(h.days); return dirtOf(hist, 0) < .05 ? '還很亮' : envOf(h.env).stages[a < .36 ? 0 : a < .56 ? 1 : a < .84 ? 2 : 3] + (p > .02 ? `，清了\u00a0${Math.min(99, Math.round(p * 100))}%` : ''); };
 const describe = (b, p) => `${b.sample ? '示範，' : b.from ? b.from + '送的，' : ''}${envOf(b.hist.at(-1).env).name}，${stage(live(b), p)}`;
-const toDays = v => Math.exp(v / 1000 * Math.log(181)) - 1, toR = d => Math.log(1 + Math.min(180, d)) / Math.log(181) * 1000;
+const LF = Math.log(1 + FULL), toDays = v => Math.exp(v / 1000 * LF) - 1, toR = d => Math.log(1 + Math.min(FULL, d)) / LF * 1000;
 function save() { if (guest || !cur) return; dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
 const pull = () => { if (!cur || !kit || !IDS.includes(mode)) return; const b = kit.balls[0]; cur.q = [...b.q]; cur.p = [...b.p]; if (prog < 1) prog = kit.progress(); cur.mask = prog > .002 && prog < 1 ? kit.mask : null; };
-async function saveNow() { clearTimeout(saveT); if (!dirty || !cur || guest) return; dirty = false; pull(); cur.last = Date.now(); const { p, ...o } = cur; await store.put(o); }
+async function saveNow() { clearTimeout(saveT); if (!dirty || !cur || guest) return; dirty = false; pull(); tick(); const { p, ...o } = cur; await store.put(o); }
+
+// 開著的時候也會繼續變舊
+function tick() { if (!cur || !kit || mode === 'inside') return; const d = away(cur); if (d < .0007) return; cur.last = Date.now(); const h = cur.hist.at(-1); h.days = Math.min(400, h.days + d); if (mode !== h.env) return; if (prog >= 1) { if (dirtOf(cur.hist, 0) > .02) { prog = 0; kit.age(ageCurve(h.days)); } } else if (cur.mask || prog > 0) { kit.regrow(regrown(d)); prog = kit.progress(); } kit.set({ ball: skinOf(cur.hist) }); }
 
 /* ---------- 場景切換 ---------- */
-const img = { skin: 'assets/skin.webp', data: 'assets/data.webp' }; for (const e of [...IDS, 'room']) for (const k of ['amb', 'sun', 'pano', 'z', 'map']) img[e + '_' + k] = `assets/${e}_${k}.${k === 'z' || k === 'map' ? 'png' : 'webp'}`;
+const img = {}; for (const e of [...IDS, 'room']) for (const k of ['amb', 'sun', 'pano', 'z', 'map']) img[e + '_' + k] = `assets/${e}_${k}.${k === 'z' || k === 'map' ? 'png' : 'webp'}`;
 async function go(m, msg) { busy = true; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, 220); try { await kit.go(m); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
-const ballOpt = b => ({ name: b.name, ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
-function stageBall(b) { cur = b; b.hist = live(b); b.last = Date.now(); prog = maskProg(b.mask); dirty = false; return { ball: ballOpt(b), mask: b.mask, home: b.hist.at(-1).env }; }
+const ballOpt = b => ({ name: b.name, seed: seedOf(b.id), ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
+function stageBall(b) { cur = b; b.mask = maskNow(b); b.hist = live(b); b.last = Date.now(); prog = maskProg(b.mask); dirty = false; return { ball: ballOpt(b), mask: b.mask, home: b.hist.at(-1).env }; }
 async function openBall(b) { await saveNow(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home); audio.env(envOf(o.home)); }
 function view() {
   const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = $('panel').hidden = inn || room || !!guest || !!rec; $('guestBar').hidden = inn || room || cleaning || !guest; $('clean').hidden = !cleaning; if (cleaning) $('top').hidden = $('panel').hidden = true; if (inn || room) hint(''); ui(); syncNav();
@@ -54,7 +60,7 @@ async function enter() {
 async function leave() { if (busy) return; vids.forEach(v => v.pause()); vids = []; const o = { ball: ballOpt(cur), mask: prog >= 1 ? null : cur.mask, home: cur.hist.at(-1).env }; kit.opt.ball = o.ball; kit.opt.mask = o.mask; await go(o.home); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; }
 $('bOut').onclick = leave; $('bEnter').onclick = $('gIn').onclick = enter;
 /* 摸到完全乾淨 */
-function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; audio.chime(); setTimeout(() => { setClean(false); hint('亮了，輕點球走進去'); }, 1700); save(); if (rec) rec.left = Math.min(rec.left, 3); ui(); }
+function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; cur.last = Date.now(); audio.chime(); setTimeout(() => { setClean(false); hint('亮了，輕點球走進去'); }, 1700); save(); if (rec) rec.left = Math.min(rec.left, 3); ui(); }
 function onKit(ev, v) {
   if (ev === 'done') polished(); else if (ev === 'clean') { if (v < 1) { prog = v; save(); ui(); } } else if (ev === 'rub') { rubV = Math.max(rubV, v); hint(''); } else if (ev === 'enter') enter(); else if (ev === 'pick') pickShelf(v); else if (ev === 'rest') save(); else if (ev === 'land' || ev === 'hit') { audio.thud(v, mode); if (v > 4) navigator.vibrate?.(12); } else if (ev === 'throw' || ev === 'grab') { hint(''); save(); } else if (ev === 'fail') fail();
 }
@@ -65,11 +71,11 @@ let toastT; function toast(t) { hint(''); $('toast').textContent = t; $('toast')
 $('envs').innerHTML = ENVS.map(e => `<button data-e="${e.id}">${e.name}</button>`).join(''); $('nEnv').innerHTML = ENVS.map((e, i) => `<label><input type="radio" name="env" value="${e.id}" ${i ? '' : 'checked'}><span>${e.name}</span></label>`).join('');
 let tod = null; const nowTod = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 function ui() {
-  if (!cur) return; const nothing = prog >= 1 || dirtOf(cur.hist, 0) < .05, pc = nothing ? 100 : Math.min(99, Math.floor(prog * 100)); $('cleanP').value = pc; $('cleanN').textContent = pc + '%'; $('cleanTip').textContent = nothing ? '已經很亮了，拖曳可以旋轉' : '在球上來回摸，球外拖曳可以旋轉'; const h = cur.hist.at(-1); $('state').textContent = guest ? '' : prog >= 1 ? envOf(h.env).name + '，亮著' : describe(cur, prog); for (const b of $('envs').children) b.setAttribute('aria-pressed', b.dataset.e === h.env);
+  if (!cur) return; const nothing = prog >= 1 || dirtOf(cur.hist, 0) < .05, pc = nothing ? 100 : Math.min(99, Math.floor(prog * 100)); $('cleanP').value = pc; $('cleanN').textContent = pc + '%'; $('cleanTip').textContent = nothing ? '已經很亮了，在球外拖曳可以旋轉' : '在球上摸是清潔，在球外拖曳是旋轉'; const h = cur.hist.at(-1); $('state').textContent = guest ? '' : prog >= 1 ? envOf(h.env).name + '，亮著' : describe(cur, prog); for (const b of $('envs').children) b.setAttribute('aria-pressed', b.dataset.e === h.env);
   $('rDays').value = toR(h.days); $('oDays').textContent = dLabel(h.days); $('rDays').setAttribute('aria-valuetext', dLabel(h.days)); const t = tod ?? nowTod(), m = Math.round(t * 60) % 1440; $('rTod').value = t; $('oTod').textContent = tod == null ? '現在' : `${String(m / 60 | 0).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`; kit?.light(lightAt(t));
 }
 $('envs').onclick = async e => { const id = e.target.dataset.e, h = cur.hist.at(-1); if (!id || busy || id === h.env) return; pull(); cur.p = null; if (h.days < 1.5) h.env = id; else { cur.hist = cur.hist.filter(x => x.env !== id); cur.hist.push({ env: id, days: 0 }); cur.hist = cur.hist.slice(-2); } prog = maskProg(cur.mask); kit.opt.ball = ballOpt(cur); kit.opt.mask = cur.mask; dirty = true; await go(id, '正在搬去' + envOf(id).name); audio.env(envOf(id)); save(); if (cur.hist.length > 1) toast('新的會長在舊的上面，拉動「放著」看看'); };
-$('rDays').oninput = e => { if (busy) return; const h = cur.hist.at(-1), d = toDays(+e.target.value), da = skinAge(d) - skinAge(h.days); h.days = d; if (prog >= 1) { prog = 0; kit.age(skinAge(d)); } else if (da > 0) { kit.regrow(da * .9); prog = kit.progress(); } kit.set({ ball: skinOf(cur.hist) }); save(); ui(); };
+$('rDays').oninput = e => { if (busy) return; const h = cur.hist.at(-1), d = toDays(+e.target.value), da = ageCurve(d) - ageCurve(h.days); h.days = d; if (prog >= 1) { prog = 0; kit.age(ageCurve(d)); } else if (da > 0) { kit.regrow(da * 1.1); prog = kit.progress(); } kit.set({ ball: skinOf(cur.hist) }); save(); ui(); };
 $('rTod').oninput = e => { tod = Math.min(23.95, +e.target.value); ui(); }; $('oTod').onclick = e => { e.preventDefault(); tod = null; ui(); toast('回到現在的時間'); };
 $('bFold').onclick = () => { const f = $('panel').classList.toggle('fold'); $('bFold').textContent = f ? '展開' : '收起'; $('bFold').setAttribute('aria-expanded', !f); };
 $('bSound').onclick = () => { audio.start(envOf(cur.hist.at(-1).env)); const on = audio.toggle(); $('bSound').textContent = on ? '聲音開' : '聲音關'; $('bSound').setAttribute('aria-pressed', on); };
@@ -119,9 +125,9 @@ $('recSave').onclick = () => { const a = document.createElement('a'); a.href = $
 let page = 0, list = [], sel = -1;
 async function openShelf() {
   if (busy) return; if (mode !== 'room') { pull(); await saveNow(); } const all = [...balls].sort((a, b) => b.made - a.made), P = Math.max(1, Math.ceil(all.length / 14)); page %= P; list = all.slice(page * 14, page * 14 + 14); $('bPage').hidden = P < 2;
-  kit.opt.shelf = list.map(b => { const s = skinOf(live(b)); return { name: b.name, ...s, age: Math.max(0, s.age - .22 * maskProg(b.mask)) }; }); pickShelf(-1); $('today').textContent = `${all.length} 顆。搖一搖手機，或抓起來丟`; await go('room', '正在打開房門');
+  kit.opt.shelf = list.map(b => { const s = skinOf(live(b)); return { name: b.name, seed: seedOf(b.id), ...s, age: Math.max(0, s.age - .3 * maskProg(maskNow(b))) }; }); pickShelf(-1); $('today').textContent = `${all.length} 顆。搖一搖手機，或抓起來丟`; await go('room', '正在打開房門');
 }
-function pickShelf(i) { sel = i; const b = list[i]; $('cardInfo').hidden = !b; $('cardHome').hidden = !!b; delete $('cDel').dataset.sure; $('cDel').textContent = '刪除'; if (b) { $('cName').textContent = b.name; $('cState').textContent = describe(b, maskProg(b.mask)) + '，' + dLabel(effDays(b)); } }
+function pickShelf(i) { sel = i; const b = list[i]; $('cardInfo').hidden = !b; $('cardHome').hidden = !!b; delete $('cDel').dataset.sure; $('cDel').textContent = '刪除'; if (b) { $('cName').textContent = b.name; $('cState').textContent = describe(b, maskProg(maskNow(b))) + '，' + dLabel(effDays(b)); } }
 $('bShelf').onclick = openShelf; $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel]) { list[sel].p = null; openBall(list[sel]); } };
 $('cDel').onclick = async () => { const b = list[sel]; if (!b || busy) return; if (!$('cDel').dataset.sure) { $('cDel').dataset.sure = 1; $('cDel').textContent = '確定刪除，無法復原'; return; } balls = balls.filter(q => q !== b); await store.del(b.id); if (!balls.length) { balls = [fresh({ name: '空的球', text: '空的球，也會慢慢變舊' })]; await store.put({ ...balls[0] }); } if (cur === b) { dirty = false; cur = balls.at(-1); } openShelf(); };
 
@@ -143,7 +149,7 @@ addEventListener('hashchange', () => location.reload());
 
 /* ---------- 開始 ---------- */
 let rubV = 0; setInterval(() => { audio.rub(cur && envOf(cur.hist.at(-1).env), rubV); rubV *= .45; if (rubV < .02) rubV = 0; if (rec) { rec.left -= .1; $('recStop').textContent = '停止錄影，剩 ' + Math.max(0, Math.ceil(rec.left)) + ' 秒'; if (rec.left <= 0) stopRec(); } }, 100);
-document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden) saveNow(); }); addEventListener('pagehide', saveNow); setInterval(() => { if (tod == null) ui(); }, 60000);
+document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden) saveNow(); else if (cur) { tick(); ui(); } }); addEventListener('pagehide', saveNow); setInterval(() => { tick(); ui(); }, 60000);
 addEventListener('pointerdown', () => cur && audio.start(envOf(cur.hist.at(-1).env)), { passive: true }); addEventListener('click', () => kit?.motion(), { once: true });
 const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent = '這個瀏覽器無法顯示 3D 畫面，請換 Safari 或 Chrome 試試。'; };
 (async () => {
