@@ -224,6 +224,11 @@ def tube(pts,r,mat,n=12):
 def flat(name,col,rough=.6,metal=0.,bump=None,grime=.35,scale=2.):
     k=N(name); k.co=k.n('ShaderNodeNewGeometry').outputs['Position']; a=k.noise(scale,9,.7); b=k.noise(scale*9,7,.75); c=k.mix(k.ramp(a,[(.35,0),(.72,1)]),tuple(x*(1-grime) for x in col),col); return k.surf(k.bsdf(Base_Color=c,Roughness=k.math('ADD',rough*.7,k.math('MULTIPLY',b,rough*.6)),Metallic=metal,Normal=k.bump(k.math('ADD',a,k.math('MULTIPLY',b,.5)),.25,.02)))
 # ---------- bake one environment: sun layer, sky layer, panorama, depth, sun visibility, ground height ----------
+FILL=[]
+def fill(loc,look,size,watt,col=(1,1,1)): # soft light that only belongs to the sky layer
+    l=D.lights.new('fill','AREA'); l.shape='RECTANGLE'; l.size,l.size_y=size; l.energy=watt; l.color=col; o=obj('fill',l,loc); o.rotation_euler=(Vector(look)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); o.visible_camera=False; o.visible_glossy=False; FILL.append(o); return o
+def clearglass(name,tint=(.96,.98,.96)): # lets light straight through, keeps the reflections
+    k=N(name); f=k.n('ShaderNodeFresnel'); f.inputs[0].default_value=1.45; t=k.n('ShaderNodeBsdfTransparent'); t.inputs[0].default_value=(*tint,1); g=k.n('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value=.03; x=k.n('ShaderNodeMixShader'); k.set(x.inputs[0],f.outputs[0]); k.t.links.new(t.outputs[0],x.inputs[1]); k.t.links.new(g.outputs[0],x.inputs[2]); return k.surf(x)
 def bake_env(tag,w,h,spp,L,amb,gz,solids,cam=((0,-6.3,2.7),(0,0,1.25)),fogobj=None,modes='sun,amb,pano,depth,map',ex=0,fstop=None,extra=None):
     import json,time,OpenEXR
     s=bpy.context.scene; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.cycles.sample_clamp_indirect=4; bg=s.world.node_tree.nodes['Background']; c=camera(*cam,math.radians(35)) if not fstop else camera(*cam,math.radians(35),fstop,6.6); mo=modes.split(','); out=f'/home/user/render/env/{tag}_'
@@ -259,6 +264,6 @@ def bake_env(tag,w,h,spp,L,amb,gz,solids,cam=((0,-6.3,2.7),(0,0,1.25)),fogobj=No
         if fogobj: fogobj.hide_render=False
     for m in('sun','amb','pano'):
         if m not in mo: continue
-        L.hide_render=(m=='amb'); bg.inputs[1].default_value=0 if m=='sun' else amb; s.view_settings.exposure=ex-2 if m!='amb' else ex-1; s.render.resolution_x=w; s.render.resolution_y=h; s.cycles.samples=spp
+        L.hide_render=(m=='amb'); [setattr(q_,'hide_render',m=='sun') for q_ in FILL]; bg.inputs[1].default_value=0 if m=='sun' else amb; s.view_settings.exposure=ex-2 if m!='amb' else ex-1; s.render.resolution_x=w; s.render.resolution_y=h; s.cycles.samples=spp
         if m=='pano': c.data.type='PANO'; c.data.panorama_type='EQUIRECTANGULAR'; c.data.dof.use_dof=False; c.location=(0,0,.95); c.rotation_euler=(math.pi/2,0,0); s.render.resolution_x=1024 if w>400 else 512; s.render.resolution_y=512 if w>400 else 256
         t=time.time(); render(out+m+'.png'); print('RENDER',tag,m,round(time.time()-t),'s',flush=True)

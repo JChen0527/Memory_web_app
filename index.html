@@ -21,14 +21,13 @@
 <p id="hint" class="kai" hidden></p>
 <section id="panel" hidden aria-label="控制">
   <div class="body">
-    <div id="envs" role="group" aria-label="把球搬到"></div>
     <label class="row"><span>放著</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
     <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label>
   </div>
-  <div class="acts"><button id="bClean" class="gold">清潔</button><button id="bEnter" class="gold">走進回憶</button></div>
+  <div class="acts"><button id="bClean" class="gold">清潔</button><button id="bEnter" class="gold">走進回憶</button><button id="bKey" hidden></button></div>
   <div class="acts sub"><button id="bName">名牌</button><button id="bSend">送出</button><button id="bFold" aria-expanded="true">收起</button></div>
 </section>
-<div id="guestBar" hidden><button id="gClean" class="gold">清潔</button><button id="gIn" class="gold">走進回憶</button><button id="gKeep">收下這顆</button><button id="gBack">回送一顆</button><button id="gEnd">結束預覽</button></div>
+<div id="guestBar" hidden><button id="gClean" class="gold">清潔</button><button id="gIn" class="gold">走進回憶</button><button id="gKey" hidden></button><button id="gKeep">收下這顆</button><button id="gBack">回送一顆</button><button id="gEnd">結束預覽</button></div>
 
 <section id="clean" hidden aria-label="清潔"><p id="cleanTip"></p><div id="cleanBar"><progress id="cleanP" max="100" value="0" aria-label="清潔進度"></progress><output id="cleanN"></output><button id="cleanEnd">完成</button></div></section>
 <div id="leave" role="alertdialog" aria-labelledby="leaveT" hidden><div><p id="leaveT" class="kai">要離開《摸亮》嗎？</p><div class="acts"><button id="leaveNo">留下</button><button id="leaveYes" class="gold">離開</button></div></div></div>
@@ -41,14 +40,14 @@
 </section>
 
 <dialog id="dHello"><form id="fHello"><h2 class="kai">怎麼稱呼你？</h2><label for="hName">你的名字</label><input id="hName" maxlength="12" autocomplete="nickname" required>
-  <p class="note">分享回憶時會署這個名字。只存在這台裝置，之後可以在設定裡改。</p>
+  <p class="note">分享回憶時會署這個名字。之後可以在設定裡改。</p>
   <div class="end"><button type="button" id="hNo" data-close hidden>先不要</button><button class="gold" id="hYes">開始</button></div></form></dialog>
 
 <dialog id="dNew"><form id="fNew"><h2 class="kai" id="dNewT">放一顆球</h2>
   <label for="nName">名牌上寫什麼</label><input id="nName" maxlength="8" autocomplete="off" required placeholder="八個字以內，釘在球外面"><label for="nText">裡面留一句話</label><textarea id="nText" rows="3" maxlength="100" required placeholder="那天的風、那句話、那個人"></textarea>
   <div class="two"><div><label for="nDate">哪一天</label><input id="nDate" type="date"></div><div><label for="nMedia">照片、影片、聲音（最多兩個）</label><input id="nMedia" type="file" accept="image/*,video/*,audio/*" multiple></div></div>
   <p id="nNote" class="note">走進球裡才看得到。影片最長 15 秒、聲音 60 秒，只存在這台裝置。</p>
-  <fieldset><legend>放在哪裡</legend><div id="nEnv" class="pick"></div></fieldset>
+  <fieldset><legend>放在哪裡（放下後不能換）</legend><div id="nEnv" class="pick"></div></fieldset>
   <div class="end"><button type="button" data-close>先不要</button><button class="gold">放進球裡</button></div></form></dialog>
 
 <dialog id="dSend"><form id="fSend"><h2 class="kai">送出這顆</h2>
@@ -61,8 +60,11 @@
 
 <dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" data-close>先不要</button><button class="gold">釘上去</button></div></form></dialog>
 
+<dialog id="dLogin"><h2 class="kai">摸亮</h2><p>登入後就能開始。你的回憶會加密保存，換手機也找得回來。</p><div id="hWays"></div><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。</p><p id="lgErr" class="note" role="alert"></p><button type="button" id="lgRetry" class="gold" hidden>再試一次</button></dialog>
+
 <dialog id="dSet"><h2 class="kai">設定</h2>
   <div class="set"><div><h3>你的名字</h3><p class="note" id="setNameN"></p></div><button id="setName" type="button">改名</button></div>
+  <div class="set stack" id="setAcc" hidden><div><h3>帳號</h3><p class="note" id="accN" role="status"></p></div><div class="acts" id="accB"></div></div>
   <div class="set vol"><h3>音量</h3><label class="row"><span>環境聲</span><input id="volAmb" type="range" min="0" max="100"><output id="volAmbN"></output></label><label class="row"><span>音效</span><input id="volFx" type="range" min="0" max="100"><output id="volFxN"></output></label></div>
   <div class="set"><div><h3>定位重設</h3><p class="note">球回到中央、名牌朝前，並把你現在拿手機的角度當作水平。</p></div><button id="setPos" type="button" class="gold">重設</button></div>
   <div class="set"><div><h3>動作感應</h3><p class="note" id="setSenseN" role="status"></p></div><button id="setSense" type="button" class="gold"></button></div>
