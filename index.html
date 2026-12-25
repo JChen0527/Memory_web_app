@@ -5,77 +5,86 @@
 <title>摸亮 Moliang</title>
 <meta name="claude:search" content="摸亮：寫實 3D 療癒互動小遊戲。把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在台灣老家的巷子、樹林或雪地裡。球會慢慢生鏽、長青苔、結冰，用手指摸亮，走進球裡看。搖手機會滾，抓起來可以丟，也能照現在的舊度送給別人。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2a1f15">
+<meta name="theme-color" content="#14302a">
 <meta name="referrer" content="no-referrer">
+<link rel="preload" href="assets/font/ui-sans.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/font/ui-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/font/font.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<svg class="sprite" aria-hidden="true"><symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/></symbol><symbol id="i-shelf" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4"/><circle cx="16.5" cy="15.8" r="3.7"/><circle cx="12.3" cy="8" r="3.7"/></symbol><symbol id="i-plate" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="9" rx="1.8"/><path d="M6.5 12h.01M17.5 12h.01M9.5 12h5"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M12 15V4.5M8 8l4-3.8L16 8M5.5 13v6h13v-6"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-in" viewBox="0 0 24 24"><path d="M12 4v11M8 11.5l4 4 4-4M5.5 15v4.5h13V15"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M8.6 9.4a4.6 4.6 0 0 1 2.6-1.9"/></symbol></svg>
 <canvas id="gl" aria-label="記憶球。拖曳可以抓起來丟，輕點可以走進球裡。按清潔之後，在球上摸可以摸亮，在球外拖曳可以旋轉。"></canvas><canvas id="fx" aria-hidden="true"></canvas>
 <div id="load"><p class="kai">摸亮<small lang="en">Moliang</small></p><span id="loadmsg">正在把光搬進來</span></div>
 
 <header id="top" hidden>
-  <div><h1 class="kai">摸亮<small lang="en">Moliang</small></h1><p id="state" aria-live="polite"></p></div>
-  <nav><button id="bSound" class="ghost" aria-pressed="true">聲音開</button><button id="bShelf" class="ghost">珍藏回憶</button><button id="bSet" class="ghost ico" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></nav>
+  <div><h1 class="kai" id="ballT"></h1><p id="state" aria-live="polite"></p></div>
+  <nav id="topNav"><button id="bSound" class="round" aria-pressed="true" aria-label="聲音"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button><button id="bSet" class="round" aria-label="設定"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-set"/></svg></button></nav>
 </header>
-<p id="hint" class="kai" hidden></p>
-<section id="panel" hidden aria-label="控制">
-  <div class="body" id="times" hidden>
+<p id="hint" hidden></p>
+<section id="panel" class="dock" hidden aria-label="這顆球">
+  <div id="times" hidden><button id="bFold" aria-expanded="true">收起時間</button><div class="body">
     <label class="row"><span>放著</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
     <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label>
-  </div>
-  <div class="acts"><button id="bClean" class="gold">清潔</button><button id="bEnter" class="gold">回憶</button><button id="bKey" hidden></button></div>
-  <div class="acts sub"><button id="bName">名牌</button><button id="bSend">分享回憶</button><button id="bFold" aria-expanded="true">收起</button></div>
+  </div></div>
+  <div class="old"><p><span id="stageT"></span><strong id="oldN"></strong></p><progress id="oldP" max="100" value="0" aria-label="舊度"></progress></div>
+  <div class="acts"><button id="bClean" class="gold">清潔</button><button id="bEnter" class="line">回憶</button><button id="bKey" class="line" hidden></button></div>
+  <nav class="tabs"><button id="bShelf"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-shelf"/></svg>珍藏回憶</button><button id="bName"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plate"/></svg>名牌</button><button id="bSend"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-send"/></svg>分享回憶</button></nav>
 </section>
-<div id="guestBar" hidden><button id="gClean" class="gold">清潔</button><button id="gIn" class="gold">回憶</button><button id="gKey" hidden></button><button id="gKeep">收下這顆</button><button id="gBack">回送一顆</button><button id="gEnd">結束預覽</button></div>
+<section id="guestBar" class="dock" hidden aria-label="別人分享的球"><div class="acts"><button id="gClean" class="gold">清潔</button><button id="gIn" class="line">回憶</button><button id="gKey" class="line" hidden></button></div><nav class="tabs"><button id="gKeep"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-in"/></svg>收下這顆</button><button id="gBack"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg>回送一顆</button><button id="gEnd"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg>結束預覽</button></nav></section>
 
-<section id="clean" hidden aria-label="清潔"><p id="cleanTip"></p><div id="cleanBar"><progress id="cleanP" max="100" value="0" aria-label="清潔進度"></progress><output id="cleanN"></output><button id="cleanEnd">完成</button></div></section>
-<div id="leave" role="alertdialog" aria-labelledby="leaveT" hidden><div><p id="leaveT" class="kai">要離開《摸亮》嗎？</p><div class="acts"><button id="leaveNo">留下</button><button id="leaveYes" class="gold">離開</button></div></div></div>
+<section id="clean" hidden aria-label="清潔"><div id="cleanHead"><p id="cleanT" class="kai"></p><p id="cleanTip"></p></div><div id="cleanBar" class="dock"><div><p><span id="cleanL">還剩</span> <output id="cleanN" class="kai"></output></p><progress id="cleanP" max="100" value="0" aria-label="還剩多少沒擦乾淨"></progress></div><button id="cleanEnd" class="gold">先這樣</button></div></section>
+<div id="leave" role="alertdialog" aria-labelledby="leaveT" hidden><div><p id="leaveT" class="kai">要離開《摸亮》嗎？</p><div class="acts"><button id="leaveNo" class="line">留下</button><button id="leaveYes" class="gold">離開</button></div></div></div>
 
-<section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><p id="inTip"></p><button id="bOut">走出來</button></section>
+<section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><p id="inTip"></p><button id="bOut" class="line">走出來</button></section>
 
 <section id="shelf" hidden aria-label="珍藏回憶">
-  <header><div><h2 class="kai" id="shelfT">珍藏回憶</h2><p id="today"></p></div><nav><button id="bPage" class="ghost" hidden>換一批</button><button id="bGet" class="ghost">收到一顆</button></nav></header>
-  <div id="card"><div id="places" role="group" aria-label="珍藏的地方"></div><div id="cardInfo" hidden><p id="cName" class="kai"></p><p id="cState"></p><div class="acts"><button id="cOpen" class="gold">拿出來</button><button id="cDel">刪除</button></div></div><div id="cardHome" class="acts"><button id="bNew" class="gold">添加回憶</button><button id="bClose">找回記憶</button></div></div>
+  <header><div><h2 class="kai" id="shelfT">珍藏回憶</h2><p id="today"></p></div><button id="bPage" class="pill" hidden>換一批</button></header>
+  <div id="card" class="dock"><div id="cardInfo" hidden><div><p id="cName" class="kai"></p><p id="cState"></p></div><button id="cMore" class="round" aria-label="更多" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-more"/></svg></button><button id="cOpen" class="gold">拿出來</button><button id="cDel" hidden>刪除</button></div><div id="places" role="group" aria-label="珍藏的地方"></div><nav class="tabs"><button id="bNew"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg>添加回憶</button><button id="bClose"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-ball"/></svg>找回記憶</button><button id="bGet"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-in"/></svg>收到一顆</button></nav></div>
 </section>
 
 <dialog id="dHello"><form id="fHello"><h2 class="kai">怎麼稱呼你？</h2><label for="hName">你的名字</label><input id="hName" maxlength="12" autocomplete="nickname" required>
   <p class="note">分享回憶時會署這個名字。之後可以在設定裡改。</p>
-  <div class="end"><button type="button" id="hNo" data-close hidden>先不要</button><button class="gold" id="hYes">開始</button></div></form></dialog>
+  <div class="end"><button type="button" id="hNo" class="line" data-close hidden>先不要</button><button class="gold" id="hYes">開始</button></div></form></dialog>
 
-<dialog id="dNew"><form id="fNew"><h2 class="kai" id="dNewT">添加回憶</h2>
-  <label for="nName">名牌上寫什麼</label><input id="nName" maxlength="8" autocomplete="off" required placeholder="八個字以內，釘在球外面"><label for="nText">裡面留一句話</label><textarea id="nText" rows="3" maxlength="100" required placeholder="那天的風、那句話、那個人"></textarea>
-  <label for="nDate">哪一天</label><input id="nDate" type="date">
-  <fieldset><legend>照片、影片、聲音（合計最多五個）</legend><ul id="nList" hidden></ul><label id="nAdd"><input id="nMedia" type="file" accept="image/*,video/*,audio/*" multiple><span id="nAddT">加照片、影片或聲音</span></label></fieldset>
+<dialog id="dNew" class="sheet" aria-labelledby="dNewT"><p id="nPlate" class="kai" aria-hidden="true"><span></span></p><form id="fNew" novalidate>
+  <header><div><p id="nStep"></p><h2 class="kai" id="dNewT" tabindex="-1"></h2></div><button type="button" class="round" data-close aria-label="先不要"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="steps">
+  <div data-step="1"><label for="nName">名牌上寫什麼</label><input id="nName" maxlength="8" autocomplete="off" required placeholder="最多八個字"><label for="nText">裡面留一句話</label><textarea id="nText" rows="4" maxlength="100" required placeholder="那天的風、那句話、那個人"></textarea></div>
+  <div data-step="2" hidden><fieldset><legend>照片、影片、聲音（合計最多五個）</legend><ul id="nList" hidden></ul><label id="nAdd"><input id="nMedia" type="file" accept="image/*,video/*,audio/*" multiple><span id="nAddT">加照片、影片或聲音</span></label></fieldset>
   <p id="nNote" class="note" role="status">走進球裡才看得到。影片最長 15 秒、聲音 60 秒。</p>
-  <fieldset><legend>放在哪裡（放下後不能換）</legend><div id="nEnv" class="pick"></div></fieldset>
-  <div class="end"><button type="button" data-close>先不要</button><button class="gold" id="nGo">儲存記憶</button></div></form></dialog>
+  <fieldset><legend>哪一天（可以不填）</legend><div class="date"><select id="nY" aria-label="年"></select><select id="nM" aria-label="月"></select><select id="nD" aria-label="日"></select></div></fieldset></div>
+  <div data-step="3" hidden><fieldset><legend class="sr">放在哪裡</legend><div id="nEnv"></div></fieldset><p class="note">放下後就不能換地方了。</p></div>
+  </div>
+  <div class="acts"><button type="button" id="nPrev" class="line">先不要</button><button type="button" id="nNext" class="gold">下一步</button><button class="gold" id="nGo" hidden>儲存記憶</button></div></form></dialog>
 
 <dialog id="dSend"><form id="fSend"><h2 class="kai">分享回憶</h2>
   <blockquote id="sText" class="kai"></blockquote>
   <label for="sFrom">你的署名</label><input id="sFrom" maxlength="20" autocomplete="off" placeholder="最後才會出現">
   <p id="sAge"></p>
   <p class="note">分享的是分身，你的這顆會留著。名牌和文字會送過去，照片、影片和聲音不會。分享後收不回來，拿到的人都能看。</p>
-  <div class="end"><button type="button" data-close>先不要</button><button type="button" id="sPrev">預覽</button><button class="gold" id="sCopy">分享</button></div>
+  <div class="end"><button type="button" class="line" data-close>先不要</button><button type="button" class="line" id="sPrev">預覽</button><button class="gold" id="sCopy">分享</button></div>
   <textarea id="sOut" readonly hidden rows="3" aria-label="送球代碼"></textarea><p id="sLog" class="note"></p></form></dialog>
 
-<dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" data-close>先不要</button><button class="gold">釘上去</button></div></form></dialog>
+<dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" class="line" data-close>先不要</button><button class="gold">釘上去</button></div></form></dialog>
 
-<dialog id="dLogin"><h2 class="kai">摸亮</h2><p>登入後就能開始。你的回憶會加密保存，換手機也找得回來。</p><div id="hWays"></div><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。</p><p id="lgErr" class="note" role="alert"></p><button type="button" id="lgRetry" class="gold" hidden>再試一次</button></dialog>
+<dialog id="dLogin"><div><h2 class="kai">摸亮</h2><p>把回憶收進玻璃球，摸亮了再走進去。</p></div><div><p id="lgErr" class="note" role="alert"></p><div id="hWays"></div><button type="button" id="lgRetry" class="gold" hidden>再試一次</button><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。換手機登入，回憶都還在。</p></div></dialog>
 
-<dialog id="dSet"><h2 class="kai">設定</h2>
-  <div class="set"><div><h3>你的名字</h3><p class="note" id="setNameN"></p></div><button id="setName" type="button">改名</button></div>
-  <div class="set stack" id="setAcc" hidden><div><h3>帳號</h3><p class="note" id="accN" role="status"></p></div><div class="acts" id="accB"></div></div>
-  <div class="set vol"><h3>音量</h3><label class="row"><span>環境聲</span><input id="volAmb" type="range" min="0" max="100"><output id="volAmbN"></output></label><label class="row"><span>音效</span><input id="volFx" type="range" min="0" max="100"><output id="volFxN"></output></label></div>
-  <div class="set"><div><h3>定位重設</h3><p class="note">球回到中央、名牌朝前，並把你現在拿手機的角度當作水平。</p></div><button id="setPos" type="button" class="gold">重設</button></div>
-  <div class="set"><div><h3>動作感應</h3><p class="note" id="setSenseN" role="status"></p></div><button id="setSense" type="button" class="gold"></button></div>
-  <div class="set stack"><div><h3>備份與還原</h3><p class="note" id="bakN">把所有回憶存成一個檔案，換手機或換瀏覽器時再讀回來。檔案沒有加密，請收在只有你看得到的地方。</p></div><div class="acts"><button id="bakSave" type="button" class="gold">備份</button><button id="bakLoad" type="button">還原</button></div><input id="bakFile" type="file" hidden></div>
-  <div id="level" hidden><i></i><span>傾斜手機，圓點會跟著動</span></div>
-  <div class="end"><button type="button" data-close>關閉</button></div></dialog>
+<dialog id="dSet" aria-labelledby="dSetT"><header><button type="button" class="round" data-close aria-label="關閉設定"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dSetT">設定</h2></header>
+  <section><h3 class="kai">聲音</h3><label class="row"><span>環境聲</span><input id="volAmb" type="range" min="0" max="100"><output id="volAmbN"></output></label><label class="row"><span>音效</span><input id="volFx" type="range" min="0" max="100"><output id="volFxN"></output></label></section>
+  <section><h3 class="kai">手機</h3>
+    <div class="set"><div><b>搖手機，球會滾</b><p class="note" id="setSenseN" role="status"></p></div><button id="setSense" type="button" aria-label="搖手機，球會滾"></button></div>
+    <div id="level" hidden><i></i><span>傾斜手機，圓點會跟著動</span></div>
+    <div class="set"><div><b>球跑掉了</b><p class="note">放回中間、名牌朝前，並把現在拿手機的角度當作水平</p></div><button id="setPos" type="button">放回來</button></div></section>
+  <section><h3 class="kai">帳號</h3>
+    <div class="set"><div><b id="setNameN"></b><p class="note">分享回憶時署這個名字</p></div><button id="setName" type="button">改名</button></div>
+    <div id="setAcc" hidden><p class="note" id="accN" role="status"></p><div id="accB"></div></div></section>
+  <section><h3 class="kai">回憶</h3>
+    <div class="set"><div><b>另存一份</b><p class="note">下載成檔案。檔案沒有加密，請收在只有你看得到的地方</p></div><button id="bakSave" type="button">下載</button></div>
+    <div class="set"><div><b>從檔案讀回來</b></div><button id="bakLoad" type="button">選檔案</button></div><input id="bakFile" type="file" hidden></section></dialog>
 
 <dialog id="dGet"><form id="fGet"><h2 class="kai">收到一顆球</h2><label for="gCode">貼上朋友傳來的整段文字</label><textarea id="gCode" rows="4" required></textarea><p id="gErr" class="note" role="alert"></p>
-  <div class="end"><button type="button" data-close>先不要</button><button class="gold">打開看看</button></div></form></dialog>
-<div id="move" role="status" hidden><p>《摸亮》搬新家了。請先在設定裡備份，再到新網站還原，回憶才會跟著過去。</p><div class="acts"><a id="moveGo" class="gold" rel="noopener">前往新網站</a><button id="moveNo">稍後</button></div></div>
+  <div class="end"><button type="button" class="line" data-close>先不要</button><button class="gold">打開看看</button></div></form></dialog>
+<div id="move" role="status" hidden><p>《摸亮》搬新家了。請先在設定裡備份，再到新網站還原，回憶才會跟著過去。</p><div class="acts"><a id="moveGo" class="gold" rel="noopener">前往新網站</a><button id="moveNo" class="line">稍後</button></div></div>
 <div id="toast" role="status"></div>
 <script src="js/boot.js"></script>
 <script src="js/envs.js"></script><script src="js/moliang-kit.js"></script>

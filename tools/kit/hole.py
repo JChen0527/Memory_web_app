@@ -53,4 +53,9 @@ def apply(s):
     rep("asp,src,live,kd,...x}","asp,crp,src,live,kd,...x}")
     rep("m.w,m.h,m.video?1:0)","m.w,m.h,m.video?1:0,{fit:m.fit})")
     rep("gl.uniform2fv(pr.u.asp,","gl.uniform2fv(pr.u.crp,[0,1,2,3,4,5].flatMap(i=>(MD[i]||MD[0]).crp));gl.uniform2fv(pr.u.asp,")
+    # 思源宋體: name plate, title of sparks. The letter inside stays handwritten
+    rep('''x.font='100px "LXGW WenKai TC","Kaiti TC","BiauKai",serif';''','''x.font='700 100px "Noto Serif TC","Songti TC",serif';''')
+    rep('700 ${fs}px "LXGW WenKai TC","Kaiti TC","BiauKai",serif','700 ${fs}px "Noto Serif TC","Songti TC",serif',0)
+    rep('''document.fonts.load('700 60px "LXGW WenKai TC"',balls''','''document.fonts.load('700 60px "Noto Serif TC"',balls''')
+    rep('''await document.fonts.load('60px "LXGW WenKai TC"',mem.text''','''await document.fonts.load('700 60px "Noto Serif TC"',mem.title||mem.text);await document.fonts.load('60px "LXGW WenKai TC"',mem.text''')
     return s

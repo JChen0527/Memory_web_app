@@ -53,4 +53,4 @@ npm run deploy     # 部署到 Cloudflare
 
 ## 字型
 
-[LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC)，SIL Open Font License 1.1（`assets/font/OFL.txt`）。
+標題和名牌：[Noto Serif TC 思源宋體](https://github.com/notofonts/noto-cjk)；內文和按鈕：Noto Sans TC 思源黑體，SIL Open Font License 1.1（`assets/font/OFL-Noto.txt`）。介面文字有改時，跑 `tools/fonts.py` 重做小字型檔。球裡的信：[LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC)，SIL Open Font License 1.1（`assets/font/OFL.txt`）。
