@@ -1,0 +1,7 @@
+module.exports = async ({ p, log, S, ev, wait }) => { // 轉場淡入淡出：中間要有半透明的時刻，最後要完全換好、舊的不能擋住新的
+  const o = id => ev(`(()=>{const e=document.getElementById('${id}'),c=getComputedStyle(e);return c.display==='none'?'gone':(+c.opacity).toFixed(2)})()`), watch = id => ev(`new Promise(r=>{const a=[],t=performance.now(),f=()=>{const c=getComputedStyle(document.getElementById('${id}'));a.push(c.display==='none'?-1:+c.opacity);performance.now()-t>900?r({half:a.some(x=>x>.02&&x<.98),end:a.at(-1)}):requestAnimationFrame(f)};f()})`);
+  await p.click('#bSet'); log('settings in', JSON.stringify(await watch('dSet'))); await p.click('#dSet [data-close]'); log('settings out', JSON.stringify(await watch('dSet')));
+  await p.click('#bClean'); log('clean in', JSON.stringify(await watch('clean')), 'panel', await o('panel')); await p.click('#clean button'); log('panel in', JSON.stringify(await watch('panel')), 'clean', await o('clean'));
+  await p.click('#bShelf'); await wait("__ml.mode==='room'&&!document.body.classList.contains('suck')"); await p.waitForTimeout(700); log('shelf', await o('shelf'), 'top', await o('top'), 'panel', await o('panel'));
+  await ev("window.requestAnimationFrame=()=>0;document.querySelector('#places [data-p=city]').click()"); await p.waitForTimeout(2500); const fs = require('fs'); for (let i = 0; i < 4; i++) { const u = await ev("(()=>{__ml.kit.step(9,1/60);return document.getElementById('gl').toDataURL()})()"); fs.writeFileSync(__dirname + '/out/fade' + i + '.png', Buffer.from(u.split(',')[1], 'base64')); }
+};
