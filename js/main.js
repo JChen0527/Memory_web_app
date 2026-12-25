@@ -79,6 +79,25 @@ $('rDays').oninput = e => { if (busy) return; const h = cur.hist.at(-1), d = toD
 $('rTod').oninput = e => { tod = Math.min(23.95, +e.target.value); ui(); }; $('oTod').onclick = e => { e.preventDefault(); tod = null; ui(); toast('回到現在的時間'); };
 $('bFold').onclick = () => { const f = $('panel').classList.toggle('fold'); $('bFold').textContent = f ? '展開' : '收起'; $('bFold').setAttribute('aria-expanded', !f); };
 $('bSound').onclick = () => { audio.start(envOf(cur.hist.at(-1).env)); const on = audio.toggle(); $('bSound').textContent = on ? '聲音開' : '聲音關'; $('bSound').setAttribute('aria-pressed', on); };
+/* 設定：定位重設、動作感應。網頁只用得到動作感應器，不需要 GPS、相機或麥克風 */
+const pref = { get sense() { try { return localStorage.getItem('ml_sense') !== '0'; } catch { return true; } }, set sense(v) { try { localStorage.setItem('ml_sense', v ? '1' : '0'); } catch { } } };
+let senseT, senseBlock = false;
+const iOS = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function senseUI(wait) {
+  const s = kit.sensor, b = $('setSense'), has = typeof DeviceMotionEvent !== 'undefined' && isSecureContext, live = s.on && s.seen;
+  const [t, n] = !has ? ['不支援', '這個瀏覽器讀不到動作感應器。'] : live ? ['關掉', '已開啟。搖一搖或傾斜手機，球會跟著滾。'] : !s.on ? ['開啟', '已關閉。手機怎麼動，球都不會滾。'] : wait ? ['等一下', '正在等感應器回應。']
+    : senseBlock === 'none' ? ['再試一次', '已經允許，但沒收到訊號。這台裝置可能沒有動作感應器。'] : senseBlock ? ['再試一次', iOS ? '被拒絕了。請完全關掉這個網頁再打開，重新按允許。' : '被瀏覽器擋住了。點網址列左邊的圖示，進入權限，把「動作感應器」打開，再重新整理。'] : ['授權', '還沒收到訊號。按授權，讓網頁讀取手機的搖晃和傾斜。'];
+  if (b.textContent !== t) b.textContent = t; if ($('setSenseN').textContent !== n) $('setSenseN').textContent = n; b.className = live ? '' : 'gold'; b.disabled = !has || !!wait; $('level').hidden = !live;
+  if (live) { const d = $('level').firstElementChild.style; d.setProperty('--x', s.tilt[0]); d.setProperty('--y', -s.tilt[1]); }
+}
+let senseWait = false;
+$('bSet').onclick = () => { senseUI(); $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
+$('setPos').onclick = () => { kit.recenter(); $('dSet').close(); save(); toast('定位重設好了'); };
+$('setSense').onclick = async () => {
+  if (kit.sensor.on && kit.sensor.seen) { pref.sense = false; kit.sense(false); senseUI(); return; }
+  pref.sense = true; kit.sense(true); senseBlock = false; const r = await kit.motion(); let q = ''; try { q = (await navigator.permissions.query({ name: 'accelerometer' })).state; } catch { }
+  if (r !== 'granted' || q === 'denied') senseBlock = true; else if (!kit.sensor.seen) { senseWait = true; senseUI(true); await new Promise(f => setTimeout(f, 1500)); senseWait = false; if (!kit.sensor.seen) senseBlock = 'none'; } senseUI();
+};
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('bName').onclick = () => { $('mName').value = cur.name; $('dName').showModal(); }; $('fName').onsubmit = e => { e.preventDefault(); const n = $('mName').value.trim(); if (!n) return; cur.name = n; kit.set({ ball: { name: n } }); $('dName').close(); save(); audio.thud(5, 'city'); };
 
@@ -150,11 +169,11 @@ addEventListener('hashchange', () => location.reload());
 /* ---------- 開始 ---------- */
 let rubV = 0; setInterval(() => { audio.rub(cur && envOf(cur.hist.at(-1).env), rubV); rubV *= .45; if (rubV < .02) rubV = 0; if (rec) { rec.left -= .1; $('recStop').textContent = '停止錄影，剩 ' + Math.max(0, Math.ceil(rec.left)) + ' 秒'; if (rec.left <= 0) stopRec(); } }, 100);
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden) saveNow(); else if (cur) { tick(); ui(); } }); addEventListener('pagehide', saveNow); setInterval(() => { tick(); ui(); }, 60000);
-addEventListener('pointerdown', () => cur && audio.start(envOf(cur.hist.at(-1).env)), { passive: true }); addEventListener('click', () => kit?.motion(), { once: true });
+addEventListener('pointerdown', () => cur && audio.start(envOf(cur.hist.at(-1).env)), { passive: true }); addEventListener('click', e => { if (pref.sense && !e.target.closest('#setSense')) kit?.motion(); }, { once: true });
 const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent = '這個瀏覽器無法顯示 3D 畫面，請換 Safari 或 Chrome 試試。'; };
 (async () => {
   await store.init(); balls = (await store.all()).map(migrate); if (!balls.length) { balls = samples(); for (const b of balls) store.put({ ...b }); }
   const own = balls.filter(b => !b.sample), due = own.filter(b => ageCurve(effDays(b)) > .25).sort((a, b) => effDays(b) - effDays(a))[0], g = readGift(location.hash); let b = due || own.at(-1) || balls.at(-1); if (g) { b = giftBall(g); asGuest(b, null); }
-  const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), ...o, on: (ev, v) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v) }); if (!kit) no(new Error('no webgl2')); });
+  const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), sense: pref.sense, ...o, on: (ev, v) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v) }); if (!kit) no(new Error('no webgl2')); });
   mode = o.home; view(); hint(g ? '有人留了一顆球給你' : dirtOf(cur.hist, prog) > .1 ? '拖曳可以丟，按清潔摸亮它' : '輕點球走進去，拖曳可以抓起來丟'); window.__ok = true; window.__ml = { get kit() { return kit; }, get cur() { return cur; }, get mode() { return mode; }, get prog() { return prog; }, set tod(v) { tod = v; ui(); } }; $('load').classList.add('off');
 })().catch(e => { console.error(e); fail(); });

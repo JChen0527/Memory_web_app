@@ -16,7 +16,7 @@
 
 <header id="top" hidden>
   <div><h1 class="kai">摸亮</h1><p id="state" aria-live="polite"></p></div>
-  <nav><button id="bSound" class="ghost" aria-pressed="true">聲音開</button><button id="bShelf" class="ghost">收納</button></nav>
+  <nav><button id="bSound" class="ghost" aria-pressed="true">聲音開</button><button id="bShelf" class="ghost">收納</button><button id="bSet" class="ghost ico" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></nav>
 </header>
 <p id="hint" class="kai" hidden></p>
 <section id="panel" hidden aria-label="控制">
@@ -58,6 +58,12 @@
   <textarea id="sOut" readonly hidden rows="3" aria-label="送球代碼"></textarea><p id="sLog" class="note"></p></form></dialog>
 
 <dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" data-close>先不要</button><button class="gold">釘上去</button></div></form></dialog>
+
+<dialog id="dSet"><h2 class="kai">設定</h2>
+  <div class="set"><div><h3>定位重設</h3><p class="note">球回到中央、名牌朝前，並把你現在拿手機的角度當作水平。</p></div><button id="setPos" type="button" class="gold">重設</button></div>
+  <div class="set"><div><h3>動作感應</h3><p class="note" id="setSenseN" role="status"></p></div><button id="setSense" type="button" class="gold"></button></div>
+  <div id="level" hidden><i></i><span>傾斜手機，圓點會跟著動</span></div>
+  <div class="end"><button type="button" data-close>關閉</button></div></dialog>
 
 <dialog id="dGet"><form id="fGet"><h2 class="kai">收到一顆球</h2><label for="gCode">貼上朋友傳來的整段文字</label><textarea id="gCode" rows="4" required></textarea><p id="gErr" class="note" role="alert"></p>
   <div class="end"><button type="button" data-close>先不要</button><button class="gold">打開看看</button></div></form></dialog>
