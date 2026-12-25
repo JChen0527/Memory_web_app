@@ -9,7 +9,7 @@ export function makeApp(P = auth.PROVIDERS) {
   async function route(req, env) {
     const url = new URL(req.url), m = req.method, [, , a, b, c, d] = url.pathname.split('/'), is = (x, n) => m === x && url.pathname.split('/').length === n + 2;
     if (a === 'health' && is('GET', 1)) return json({ ok: true });
-    if (!env.DB || !env.FILES || !env.MASTER_KEYS || !env.SUB_PEPPER) return json({ error: 'backend_off' }, 503); // 還沒設定密鑰前，後端整個不開
+    if (!env.DB || !env.FILES || !env.MASTER_KEYS || !env.SUB_PEPPER || !auth.available(env, P).length) return json({ error: 'backend_off' }, 503); // 密鑰和至少一種登入都設定好之前，後端整個不開，不然玩家會卡在沒有按鈕的登入畫面
     if (m !== 'GET') sameSite(req, url); await ready(env.DB); const ip = req.headers.get('CF-Connecting-IP') || 'local';
     if (a === 'auth') {
       await limit(env.RL_AUTH, ip); if (is('POST', 3) && c === 'start') { const o = await body(req, 200), r = await auth.start(env, url, P, b, o.mode, await session.find(env, req)); return json({ url: r.url }, 200, [r.cookie]); }
