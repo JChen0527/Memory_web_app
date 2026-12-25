@@ -349,7 +349,7 @@ function mount(cv,opt){
   if(!kd){const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#dcc79e');g.addColorStop(.5,'#d0b98c');g.addColorStop(1,'#bda274');x.fillStyle=g;x.fillRect(0,0,W,H);let s=7;const R=()=>(s=(s*16807)%2147483647)/2147483647;
    for(let i=0;i<1500;i++){x.fillStyle=`rgba(${R()<.5?'110,80,40':'255,248,228'},${.10+.20*R()})`;x.fillRect(R()*W,R()*H,1+R()*14,1+R()*1.4);}
    for(let i=0;i<7;i++){const a=R()*W,b=R()*H,r=20+R()*70,q=x.createRadialGradient(a,b,0,a,b,r);q.addColorStop(0,'rgba(120,75,30,.26)');q.addColorStop(1,'rgba(140,95,45,0)');x.fillStyle=q;x.fillRect(0,0,W,H);}
-   x.save();x.globalAlpha=.20;x.globalCompositeOperation='multiply';x.translate(W,0);x.scale(-1,1);x.drawImage(front,0,0,W,H);x.restore(); // the ink shows through, mirrored
+   // nothing of the writing shows on the back: with the noise on, it gave the words away
    const e=x.createLinearGradient(0,0,0,H);e.addColorStop(0,'rgba(120,80,35,.22)');e.addColorStop(.08,'rgba(120,80,35,0)');e.addColorStop(.92,'rgba(120,80,35,0)');e.addColorStop(1,'rgba(120,80,35,.25)');x.fillStyle=e;x.fillRect(0,0,W,H);
    for(const[y,a]of[[H/2,.45]]){x.fillStyle=`rgba(110,75,35,${a})`;x.fillRect(0,y,W,1.6);x.fillStyle='rgba(255,246,220,.6)';x.fillRect(0,y+1.6,W,1.6);}return c;}
   const[a,b]=BC[kd],G='#e6bd68',g=x.createRadialGradient(W/2,H/2,20,W/2,H/2,H*.7);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H);x.strokeStyle=G;x.lineJoin=x.lineCap='round';

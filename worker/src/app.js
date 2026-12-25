@@ -22,6 +22,7 @@ export function makeApp(P = auth.PROVIDERS) {
     if (a === 'logout' && is('POST', 1)) { const s = await session.find(env, req); if (s) await session.end(env, s.user.id, s.sid); return json({ ok: true }, 200, [session.clear()]); }
     const s = await session.need(env, req), uid = s.user.id;
     if (a === 'sessions') { if (is('GET', 1)) return json({ sessions: await session.list(env, uid, s.sid) }); if (is('DELETE', 1)) { await session.endOthers(env, uid, s.sid); return json({ ok: true }); } if (is('DELETE', 2)) { await session.end(env, uid, b); return json({ ok: true }); } }
+    const as = req.headers.get('X-Moliang-User'); if (as && as !== uid) throw new Fail(409, 'other_user'); // 別的分頁換人登入了：這一頁還是上一位的球，不能存進現在這個帳號
     const db = await open(env, s.user);
     if (a === 'me' && is('PATCH', 1)) { await db.rename(await body(req, 500)); return json({ ok: true }); }
     if (a === 'me' && is('DELETE', 1)) { if (Date.now() - s.authAt > FRESH) throw new Fail(403, 'confirm_first'); await db.destroy(); await auth.log(env, 'delete_account'); return json({ ok: true }, 200, [session.clear()]); }

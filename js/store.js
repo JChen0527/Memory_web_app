@@ -8,6 +8,14 @@ export const store = {
   async put(b) { mem.set(b.id, b); if (db) try { await tx('readwrite', s => s.put(b)); return true; } catch { return false; } return false; },
   async del(id) { mem.delete(id); if (db) try { await tx('readwrite', s => s.delete(id)); } catch { } }
 };
+// 換人登入時，上一位還沒存上雲端的球先收在這裡，等本人回來登入再放回去；別人看不到，也不會存進別人的帳號
+let hold = null; const openHold = () => hold ||= new Promise((r, no) => { const q = indexedDB.open('moliang-held', 1); q.onupgradeneeded = () => q.result.createObjectStore('held', { keyPath: 'key' }); q.onsuccess = () => r(q.result); q.onerror = q.onblocked = () => no(new Error('held')); setTimeout(() => no(new Error('held')), 2500); });
+const held1 = async (mode, f) => { const d = await openHold(); return new Promise((ok, no) => { const t = d.transaction('held', mode), q = f(t.objectStore('held')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); };
+export const held = {
+  put: (uid, id, o) => held1('readwrite', s => s.put({ ...o, key: uid + '/' + id, uid, id })),
+  of: async uid => (await held1('readonly', s => s.getAll())).filter(x => x.uid === uid),
+  del: (uid, id) => held1('readwrite', s => s.delete(uid + '/' + id))
+};
 export const seedOf = id => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 6283, 7) / 1000;
 // 送球代碼：內容全部包在字串裡，不經過伺服器
 export function encodeGift(g) { const b = new TextEncoder().encode(JSON.stringify(g)); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return 'MOLIANG1.' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }

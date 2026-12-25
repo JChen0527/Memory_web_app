@@ -229,7 +229,7 @@ def fill(loc,look,size,watt,col=(1,1,1)): # soft light that only belongs to the 
     l=D.lights.new('fill','AREA'); l.shape='RECTANGLE'; l.size,l.size_y=size; l.energy=watt; l.color=col; o=obj('fill',l,loc); o.rotation_euler=(Vector(look)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); o.visible_camera=False; o.visible_glossy=False; FILL.append(o); return o
 def clearglass(name,tint=(.96,.98,.96)): # lets light straight through, keeps the reflections
     k=N(name); f=k.n('ShaderNodeFresnel'); f.inputs[0].default_value=1.45; t=k.n('ShaderNodeBsdfTransparent'); t.inputs[0].default_value=(*tint,1); g=k.n('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value=.03; x=k.n('ShaderNodeMixShader'); k.set(x.inputs[0],f.outputs[0]); k.t.links.new(t.outputs[0],x.inputs[1]); k.t.links.new(g.outputs[0],x.inputs[2]); return k.surf(x)
-SOFT={'snow','v','lf','ground','b','tw','mo','fe','fl','mp','fog','l_','leaf','grass','snowf'}
+SOFT={'s','w','p','snow','v','lf','ground','b','tw','mo','fe','fl','mp','fog','l_','leaf','grass','snowf'}
 def sdf(tag,fogobj,skip=()): # distance from any point to the nearest hard thing, so balls can not pass through walls, trunks or shelves
     import zlib,collections; from mathutils.bvhtree import BVHTree; from scipy import ndimage as nd
     dg=bpy.context.evaluated_depsgraph_get(); V=[];F=[];n=0; cnt=collections.Counter(); X0,Y0,Z0,C=-3.2,-3.2,-.4,.1; nx,ny,nz=65,91,46
@@ -238,6 +238,8 @@ def sdf(tag,fogobj,skip=()): # distance from any point to the nearest hard thing
         if o.type not in('MESH','CURVE','FONT') or nm in SOFT or nm in skip or (fogobj and o.original==fogobj): cnt['-'+nm]+=1; continue
         M=np.array(it.matrix_world); me=o.to_mesh(); v=np.empty(len(me.vertices)*3,'f'); me.vertices.foreach_get('co',v); v=v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
         if not len(v) or v[:,0].min()>X0+nx*C+1.2 or v[:,0].max()<X0-1.2 or v[:,1].min()>Y0+ny*C+1.2 or v[:,1].max()<Y0-1.2 or v[:,2].min()>Z0+nz*C+1.2: o.to_mesh_clear(); continue
+        dm=sorted((v.max(0)-v.min(0)).tolist(),reverse=True) # only big things stop a ball: trunks, boulders, logs, walls, crates, shelves
+        if not(dm[1]>=.45 or (dm[0]>=.9 and dm[1]>=.28)): cnt['small-'+nm]+=1; o.to_mesh_clear(); continue
         me.calc_loop_triangles(); f=np.empty(len(me.loop_triangles)*3,'i'); me.loop_triangles.foreach_get('vertices',f); V.append(v); F.append(f.reshape(-1,3)+n); n+=len(v); cnt[nm]+=1; o.to_mesh_clear()
     print('RENDER sdf',tag,dict(cnt),flush=True); D_=np.full((nz,ny,nx),1.3,'f')
     if V:

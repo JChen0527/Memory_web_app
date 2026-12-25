@@ -20,7 +20,7 @@ const dropEmpty = () => { balls = balls.filter(b => { if (b.empty) store.del(b.i
 const settle = hist => [{ env: envId(hist.at(-1).env), days: Math.min(FULL, hist.reduce((a, h) => a + h.days, 0)) }];
 const migrate = b => { if (b.hist.length > 1) b.layers = b.hist; b.hist = settle(b.hist); // layers：舊版疊過的紀錄，先留著，目前用不到
   if (!b.name) b.name = SAMPLE[b.id] || '未命名'; if (!b.medias) b.medias = b.media ? [b.media] : []; delete b.media; if (b.mask && b.mask.length !== MASK) b.mask = null; return b; };
-let balls = [], cur = null, guest = null, kit = null, mode = '', busy = false, prog = 0, dirty = false, saveT = 0;
+let balls = [], cur = null, guest = null, kit = null, mode = '', busy = false, prog = 0, dirty = false, saveT = 0, gone = false; // gone：正在換人，畫面上這顆不能再寫回手機
 // 舊度只有一個數字，0 到 100%：放著往上加（FULL 天加滿，不會再往上），清潔往下減，永遠從當下的狀態接著算
 // hist 只有一筆：在哪個場景、放了幾天，最多 FULL；mask 是摸過的地方，清掉的比例由它決定
 // 場景還沒解鎖的球（別人送來的）寄放在灰牆空間：照原場景的材質繼續變舊，解鎖前不能清潔、不能打開
@@ -62,13 +62,13 @@ const describe = (b, p) => `${b.empty ? '空的，' : b.sample ? '示範，' : b
 const toDays = v => (v / 1000) ** 1.5 * FULL, toR = d => (Math.min(FULL, d) / FULL) ** (1 / 1.5) * 1000;
 function save() { if (guest || !cur) return; dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
 const pull = () => { if (!cur || !kit || !HOME.includes(mode)) return; const b = kit.balls[0]; cur.q = [...b.q]; cur.p = [...b.p]; if (prog < 1) prog = kit.progress(); cur.mask = prog > .002 && prog < 1 ? kit.mask : null; };
-async function saveNow() { clearTimeout(saveT); if (!dirty || !cur || guest) return; dirty = false; pull(); tick(); const { p, ...o } = cur; await store.put(o); sync.soon(); }
+async function saveNow() { clearTimeout(saveT); if (gone || !dirty || !cur || guest) return; dirty = false; pull(); tick(); const { p, ...o } = cur; if (sync.foreign) { gone = true; await sync.keepFor(o); location.reload(); return; } await store.put(o); sync.soon(); }
 
 // 開著的時候也會繼續變舊
 function tick() { if (!cur || !kit || mode === 'inside') return; const d = away(cur); if (d < .0007) return; const h0 = cur.hist; cur.last = Date.now(); cur.hist = grow(h0, d); if (!HOME.includes(mode)) { cur.mask = cur.mask && wearMask(cur.mask, h0, d); return; } if (prog >= 1) { if (dirtOf(cur.hist, 0) > .015) { prog = 0; kit.age(ageCurve(cur.hist.at(-1).days)); } } else if (cur.mask || prog > 0) { { const k = keepOf(h0, kit.progress(), d); kit.regrow(m => fade(m, k, d)); } prog = kit.progress(); } kit.set({ ball: skinOf(cur.hist) }); }
 
 /* ---------- 場景切換 ---------- */
-const img = {}; for (const e of IDS) img[e + '_panoin'] = `assets/${e}_panoin.webp`; for (const e of [...IDS, 'room', 'gray', ...ENVS.flatMap(e => e.store ? [e.store.id] : [])]) for (const [k, x] of [['amb', 'webp'], ['alb', 'webp'], ['nrm', 'webp'], ['ind', 'webp'], ['pano', 'webp'], ['z', 'png'], ['sdf', 'bin'], ['cast', 'bin']]) img[e + '_' + k] = `assets/${e}_${k}.${x}`;
+const img = {}; for (const e of IDS) img[e + '_panoin'] = `assets/${e}_panoin.webp`; for (const e of [...IDS, 'room', 'gray', ...ENVS.flatMap(e => e.store ? [e.store.id] : [])]) for (const [k, x] of [['amb', 'webp'], ['alb', 'webp'], ['nrm', 'webp'], ['ind', 'webp'], ['pano', 'webp'], ['z', 'png'], ['sdf', 'bin'], ['cast', 'bin']]) img[e + '_' + k] = `assets/${e}_${k}.${x}${k === 'sdf' ? '?v=2' : ''}`; // 碰撞形狀改過，換網址才不會用到手機裡的舊檔
 // 還沒做收納空間的場景，球就直接堆在場景裡
 async function go(m, msg, calm = 220) { busy = true; const e = m === 'room' && at !== 'all' && at !== HOLD && envOf(at), to = m !== 'room' ? m : at === HOLD ? HOLD : e ? e.store?.id || e.id : m; kit.opt.pile = m === 'room'; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, calm); try { await kit.go(to); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
 const ballOpt = b => ({ name: b.name, seed: seedOf(b.id), ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
@@ -206,8 +206,8 @@ addEventListener('click', async e => {
   try {
     if (a === 'id') { try { await navigator.clipboard.writeText(sync.user.id); toast('複製好了'); } catch { toast(sync.user.id); } }
     if (a === 'others') { await api.others(); toast('其他裝置都登出了'); }
-    if (a === 'out') { await saveNow(); await sync.run(); const n = await sync.unsaved(); if (n && sureOf !== 'out') { sureOf = 'out'; toast(`還有 ${n} 項沒存上去，登出會不見。確定就再按一次登出`); return; } await api.logout(); await sync.leave(); try { localStorage.removeItem('ml_name'); } catch { } dirty = false; cur = null; location.reload(); }
-    if (a === 'gone') { if (sureOf !== 'gone') { sureOf = 'gone'; e.target.textContent = '確定刪除，雲端的回憶全部消失'; return; } await api.destroy(); await sync.leave(); dirty = false; cur = null; location.reload(); }
+    if (a === 'out') { await saveNow(); await sync.run(); const n = await sync.unsaved(); if (n && sureOf !== 'out') { sureOf = 'out'; toast(`還有 ${n} 項沒存上去，登出會不見。確定就再按一次登出`); return; } await api.logout(); gone = true; await sync.leave(); startOver(); }
+    if (a === 'gone') { if (sureOf !== 'gone') { sureOf = 'gone'; e.target.textContent = '確定刪除，雲端的回憶全部消失'; return; } await api.destroy(); gone = true; await sync.leave(); startOver(); }
   } catch (x) { if (x.message === 'confirm_first') { toast('為了安全，請再登入一次'); api.login(sync.user.providers[0], 'confirm').catch(bad); } else bad(x); }
 });
 const BACK = { linked: '連結好了，之後兩種方式都能登入', taken: '這個帳號已經連到別的玩家', confirmed: '確認好了，五分鐘內可以到設定刪除帳號', cancelled: '沒有登入', failed: '登入沒有成功，請再試一次' };
@@ -215,10 +215,11 @@ function gate(msg, retry) { $('lgErr').textContent = msg; $('lgRetry').hidden = 
 $('dLogin').addEventListener('cancel', e => e.preventDefault()); $('dLogin').addEventListener('close', () => $('dLogin').showModal()); $('lgRetry').onclick = () => location.reload();
 // 調時間只給管理員。是不是管理員由後端判斷，這裡只決定要不要顯示；後端還沒開放時沒有帳號可分，先都看得到
 const canTime = () => noServer || !!sync.user?.admin, roleUI = () => { $('times').hidden = !canTime(); $('fogAdmin').hidden = !sync.user?.admin; if (!canTime()) { tod = null; snap = null; } };
+const startOver = () => { gone = true; try { localStorage.removeItem('ml_name'); } catch { } location.reload(); }; // 換人或登出：名字也不留給下一位
 async function account() {
   let back = new URLSearchParams(location.search).get('login'); if (back) history.replaceState(history.state, '', location.pathname + location.hash); try { back ||= sessionStorage.getItem('ml_login'); sessionStorage.removeItem('ml_login'); } catch { }
-  let r = null, off = false; try { r = await sync.begin({ changed: refresh, foil: gotFoil, unlock: gotUnlock, status(s) { said = s; accountUI(); if (!sync.user && sync.expired) gate('登入已經過期，請再登入一次。'); } }); } catch (e) { off = e.status === 404 || e.message === 'backend_off'; }
-  ways = r?.providers || []; noServer = off || (!!r && !ways.length); roleUI(); accountUI(); readOpen(); sceneUI(); if (off || (r && !ways.length)) return; if (!r && sync.known) { said = 'offline'; return; } // 登入過、只是斷線：先用手機裡的
+  let r = null, off = false; try { r = await sync.begin({ changed: refresh, foil: gotFoil, unlock: gotUnlock, other: async () => { await saveNow(); gone = true; location.reload(); }, status(s) { said = s; accountUI(); if (!sync.user && sync.expired) gate('登入已經過期，請再登入一次。'); } }); } catch (e) { off = e.status === 404 || e.message === 'backend_off'; }
+  if (r?.switched) { startOver(); return new Promise(() => { }); } ways = r?.providers || []; noServer = off || (!!r && !ways.length); roleUI(); accountUI(); readOpen(); sceneUI(); if (off || (r && !ways.length)) return; if (!r && sync.known) { said = 'offline'; return; } // 登入過、只是斷線：先用手機裡的
   if (!r) return gate('連不上伺服器，請檢查網路後再試一次。', true); if (BACK[back]) toast(BACK[back]); const u = sync.user; if (!u) return gate(back === 'failed' || back === 'cancelled' ? BACK[back] : sync.expired ? '登入已經過期，請再登入一次。' : '');
   if (u.name) { pref.name = u.name; $('setNameN').textContent = $('sFrom').value = u.name; if ($('dHello').open) $('dHello').close(); } else if (pref.name) api.rename(pref.name).catch(() => { });
   const n = await sync.toAsk(); sync.answer(true).then(ok => { if (ok && n) toast(`手機裡的 ${n} 顆球已經存進帳號`); });
@@ -308,7 +309,8 @@ $('fSend').onsubmit = async e => {
 $('sPrev').onclick = () => { const g = readGift(encodeGift(giftOf())); $('dSend').close(); receive(g, cur); };
 const giftBall = g => fresh({ id: 'g' + uid(), name: g.n || '未命名', text: g.t, from: g.f, hist: settle(g.h), mask: openMask(g.m), gift: 1 });
 function asGuest(b, preview) { guest = { ball: b, preview }; $('gKeep').hidden = $('gBack').hidden = !!preview; $('gEnd').hidden = !preview; }
-async function receive(g, preview) { await saveNow(); const b = giftBall(g); asGuest(b, preview); await openBall(b); hint('有人分享了一段記憶給你'); }
+const gotIt = g => balls.find(b => b.gift && b.name === (g.n || '未命名') && (b.text || '') === (g.t || '') && (b.from || '') === (g.f || '')); // 同一段分享再打開一次，看原本那顆，不要變兩顆
+async function receive(g, preview) { await saveNow(); const own = !preview && gotIt(g); if (own) { inbox.clear(); guest = null; await openBall(own); toast('這段記憶已經收下了'); return; } const b = giftBall(g); asGuest(b, preview); await openBall(b); hint('有人分享了一段記憶給你'); }
 async function endGuest(to) { guest = null; await openBall(to); }
 const keep = async () => { const b = guest.ball, h = homeOf(b); if (isFull(h)) { toast(`${h === HOLD ? '寄放的空間' : envOf(h).name}已經有 ${ROOM} 顆，放不下了。先刪掉一顆再收`); return null; } pull(); balls.push(b); dropEmpty(); keepSafe(); guest = null; inbox.clear(); dirty = true; await saveNow(); view(); return b; };
 $('gEnd').onclick = () => endGuest(guest.preview); $('gKeep').onclick = async () => { const b = await keep(); if (b) hello() || toast(isHeld(b) ? `先放在寄放的空間。解鎖「${envOf(b.hist[0].env).name}」後就能打開` : '收下了'); }; $('gBack').onclick = async () => { if (await keep()) hello(openNew) || openNew(); };
@@ -370,7 +372,7 @@ const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent
 if (!window.__gate) (async () => {
   await store.init(); balls = (await store.all()).map(migrate);
   balls = balls.filter(b => { const demo = SAMPLE[b.id] && b.name === SAMPLE[b.id]; if (demo) store.del(b.id); return !demo; }); if (!balls.length) balls = [emptyBall()]; // 舊版附的示範球收掉，改過名字的留著
-  const own = balls.filter(b => !b.sample), due = own.filter(b => dirtNow(b) > .25).sort((a, b) => dirtNow(b) - dirtNow(a))[0], g = readGift(inbox.read()); let b = due || own.at(-1) || balls.at(-1); if (g) { b = giftBall(g); asGuest(b, null); }
+  const own = balls.filter(b => !b.sample), due = own.filter(b => dirtNow(b) > .25).sort((a, b) => dirtNow(b) - dirtNow(a))[0], sent = readGift(inbox.read()), had = sent && gotIt(sent), g = had ? null : sent; let b = had || due || own.at(-1) || balls.at(-1); if (had) { inbox.clear(); setTimeout(() => toast('這段記憶已經收下了'), 1500); } if (g) { b = giftBall(g); asGuest(b, null); }
   const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), sense: pref.sense, glow: pref.glow, ...o, on: (ev, v) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v) }); if (!kit) no(new Error('no webgl2')); });
   mode = o.home; view(); hint(g ? '有人分享了一段記憶給你' : dirtOf(cur.hist, prog) > .1 ? '拖曳可以丟，按清潔摸亮它' : cur.empty ? '' : '輕點球走進去，拖曳可以抓起來丟'); await account(); hello(); window.__ok = true; window.__ml = { get kit() { return kit; }, get cur() { return cur; }, get mode() { return mode; }, get prog() { return prog; }, set tod(v) { tod = v; ui(); }, lock(id, why) { if (why) envOf(id).lock = why; opened = why ? opened.filter(x => x !== id) : [...opened, id]; sceneUI(); return openBall(cur); } }; $('load').classList.add('off');
 })().catch(e => { console.error(e); fail(); });
