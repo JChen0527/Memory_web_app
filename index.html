@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>摸亮</title>
+<meta name="claude:search" content="摸亮：寫實 3D 療癒互動小遊戲。把一句回憶、照片或影片放進金色的金屬球，球會在老窗邊、森林或雪地裡慢慢生鏽、長青苔、結冰，用手指摸亮後回憶才會浮現。可以搬家疊加材質、快轉時間、跟著現實時間變換光線，也能送一顆球給別人。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2a1f15">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&display=swap">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-label="記憶球。拖曳球面可以把它摸亮，拖曳球外可以轉動。"></canvas>
+<div id="load"><p class="kai">摸亮</p><span id="loadmsg">正在把光搬進來</span></div>
+
+<header id="top" hidden>
+  <div><h1 class="kai">摸亮</h1><p id="state" aria-live="polite"></p></div>
+  <nav><button id="bSound" class="ghost" aria-pressed="true">聲音開</button><button id="bShelf" class="ghost">架子</button></nav>
+</header>
+<p id="hint" class="kai" hidden></p>
+<div id="cap" class="kai" aria-live="polite" hidden><p id="capText"></p><p id="capFrom"></p></div>
+
+<section id="panel" hidden aria-label="控制">
+  <div class="body">
+    <div id="envs" role="group" aria-label="把球搬到"></div>
+    <label class="row"><span>放著</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
+    <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label>
+  </div>
+  <div class="acts"><button id="bNew" class="gold">放一顆球</button><button id="bSend">送出</button><button id="bRec">錄影</button><button id="bFold" aria-expanded="true">收起</button></div>
+</section>
+<div id="guestBar" hidden><button id="gKeep" class="gold">收進我的架子</button><button id="gBack">回送一顆</button><button id="gEnd">結束預覽</button></div>
+
+<button id="recStop" hidden>停止錄影</button>
+
+<section id="shelf" hidden aria-label="架子">
+  <header><h2 class="kai">架子</h2><nav><button id="bEdit" class="ink">整理</button><button id="bGet" class="ink">收到一顆球</button><button id="bClose" class="ink fill">回去</button></nav></header>
+  <p id="today"></p><div id="grid"></div><p id="shareRow" hidden>想讓別人也能打開《摸亮》：<claude-share></claude-share></p>
+</section>
+
+<dialog id="dNew"><form id="fNew"><h2 class="kai">放一顆球</h2>
+  <label for="nText">想留住的一句話</label><textarea id="nText" rows="3" maxlength="100" required placeholder="那天的風、那句話、那個人"></textarea>
+  <div class="two"><div><label for="nDate">哪一天</label><input id="nDate" type="date"></div><div><label for="nMedia">照片或影片（可不放）</label><input id="nMedia" type="file" accept="image/*,video/*"></div></div>
+  <p id="nNote" class="note">影片最長 15 秒。所有內容只存在這台裝置。</p>
+  <fieldset><legend>放在哪裡</legend><div id="nEnv" class="pick"></div></fieldset>
+  <div class="end"><button type="button" data-close>先不要</button><button class="gold">放進球裡</button></div></form></dialog>
+
+<dialog id="dSend"><form id="fSend"><h2 class="kai">送出這顆</h2>
+  <blockquote id="sText" class="kai"></blockquote>
+  <label for="sFrom">你的署名</label><input id="sFrom" maxlength="20" autocomplete="off" placeholder="最後才會出現">
+  <fieldset><legend>送到時，它有多舊</legend><div class="pick"><label><input type="radio" name="old" value="3"><span>霧掉了</span></label><label><input type="radio" name="old" value="14" checked><span>舊了</span></label><label><input type="radio" name="old" value="120"><span>很舊很舊</span></label></div></fieldset>
+  <p class="note">送的是分身，你的這顆會留著。只送文字，不含照片和影片。送出後收不回來，拿到的人都能看。</p>
+  <div class="end"><button type="button" data-close>先不要</button><button type="button" id="sPrev">預覽</button><button class="gold" id="sCopy">複製送球代碼</button></div>
+  <textarea id="sOut" readonly hidden rows="3" aria-label="送球代碼"></textarea><p id="sLog" class="note"></p></form></dialog>
+
+<dialog id="dGet"><form id="fGet"><h2 class="kai">收到一顆球</h2><label for="gCode">貼上朋友傳來的整段文字</label><textarea id="gCode" rows="4" required></textarea><p id="gErr" class="note" role="alert"></p>
+  <div class="end"><button type="button" data-close>先不要</button><button class="gold">打開看看</button></div></form></dialog>
+<dialog id="dRec"><h2 class="kai">摸亮的過程</h2><video id="recV" playsinline controls loop></video><p class="note">影片裡看不到你寫的回憶。只在這台裝置產生，沒有上傳。</p><p id="recN" class="note"></p>
+  <div class="end"><button type="button" data-close>關閉</button><button id="recSave" class="gold" type="button">儲存影片</button></div></dialog>
+<div id="toast" role="status"></div>
+<script>addEventListener('error',e=>{const m=document.getElementById('loadmsg');if(m&&!window.__ok)m.textContent='載入失敗，請確認網路後重新整理。'},true)</script>
+<script type="module" src="js/main.js"></script>
+</body></html>
