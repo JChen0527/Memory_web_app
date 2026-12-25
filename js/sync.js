@@ -17,9 +17,11 @@ async function apply(s, seen) { // 把後端的一顆球放進手機；兩邊都
   if (!await store.put(b)) throw new Error('local_full'); seen.add(s.id); meta.b[s.id] = { rev: s.rev, sig: edited ? '' : sig(b), csig: JSON.stringify(s.content), mid: { ...m?.mid, ...mid }, foil: { ...m?.foil, ...foil } }; keep();
 }
 async function push(b, seen, retry = 1) {
-  const m = meta.b[b.id] || { rev: 0, mid: {} }; if (m.sig !== sig(b)) { let r; try { r = await api.put(b.id, { rev: m.rev, content: content(b), state: state(b) }); } catch (e) { if (e.status !== 409 || !e.info.ball || !retry) throw e; await apply(e.info.ball, seen); const n = (await mine()).find(x => x.id === b.id); return n && push(n, seen, 0); } meta.b[b.id] = { rev: r.rev, sig: sig(b), csig: csig(b), mid: m.mid, foil: m.foil }; keep(); }
+  const m = meta.b[b.id] || { rev: 0, mid: {} }; if (m.sig !== sig(b)) { let r; try { r = await api.put(b.id, { rev: m.rev, content: content(b), state: state(b) }); } catch (e) { if (e.status !== 409 || !e.info.ball || !retry) throw e; await apply(e.info.ball, seen); const n = (await mine()).find(x => x.id === b.id); return n && push(n, seen, 0); } meta.b[b.id] = { rev: r.rev, sig: sig(b), csig: csig(b), mid: m.mid, foil: m.foil }; keep(); if (r.unlock) unlocked(r.unlock); }
   const now = meta.b[b.id]; for (let i = 0; i < Math.min(5, b.medias?.length || 0); i++) if (!now.mid[i]) { try { const r = await api.attach(b.id, i, b.medias[i]); now.mid[i] = r.id; if (r.foil) { (now.foil ||= {})[i] = r.foil; hooks.foil?.(b.id, r.foil, i); } } catch (e) { if (![413, 415, 507].includes(e.status)) { if (e.message === 'slot_used') continue; throw e; } now.mid[i] = 'local'; meta.left = e.message; } keep(); }
 }
+// 解鎖紀錄以後端為準。剛達成的場景先蓋著霧（fog），擦開後才算打開；換手機登入時已經打開的不用再擦
+function unlocked(u, first) { const had = meta.unlock, fog = (meta.fog || []).filter(e => u.open.includes(e)); if (had && !first) for (const e of u.open) if (!had.open.includes(e) && !fog.includes(e)) fog.push(e); meta.unlock = u; meta.fog = fog; keep(); hooks.unlock?.(had, u); }
 const missing = b => (b.medias || []).slice(0, 5).some((_, i) => !meta.b[b.id]?.mid[i]);
 async function run() {
   if (!user || !meta.asked) return; if (busy) { again = true; return; } busy = true; hooks.status('saving'); const seen = new Set(); let err = null;
@@ -32,9 +34,10 @@ async function run() {
 }
 export const sync = {
   get user() { return user; }, get left() { return meta.left; }, get known() { return !!meta.uid; }, get expired() { return !user && !!meta.uid; },
-  async begin(h) { hooks = h; const r = await api.me(); user = r.user; if (user) { if (meta.uid && meta.uid !== user.id) { for (const b of await mine()) if (meta.b[b.id] && !waiting(b)) await store.del(b.id); const skip = (await mine()).filter(b => meta.b[b.id]).map(b => b.id); wipe(); meta.skip = skip; } meta.uid = user.id; keep(); } return r; },
+  async begin(h) { hooks = h; const r = await api.me(); user = r.user; if (user) { if (meta.uid && meta.uid !== user.id) { for (const b of await mine()) if (meta.b[b.id] && !waiting(b)) await store.del(b.id); const skip = (await mine()).filter(b => meta.b[b.id]).map(b => b.id); wipe(); meta.skip = skip; } meta.uid = user.id; keep(); if (user.unlock) unlocked(user.unlock); } return r; },
   async toAsk() { return meta.asked ? 0 : (await mine()).filter(b => !meta.skip.includes(b.id)).length; },
   async answer(yes) { if (!yes) meta.skip.push(...(await mine()).map(b => b.id)); meta.asked = true; keep(); return run(); },
+  get unlock() { return meta.unlock; }, get fog() { return meta.fog || []; }, cleared(e) { meta.fog = (meta.fog || []).filter(x => x !== e); keep(); },
   foils(id) { return meta.b[id]?.foil || {}; }, // 哪幾張是閃卡：{ 第幾個檔案: 種類 }
   run, soon(ms = 4000) { if (!user) return; clearTimeout(timer); timer = setTimeout(run, ms); }, removed(id) { if (meta.b[id]) { delete meta.b[id]; meta.del.push(id); keep(); this.soon(500); } },
   async unsaved() { return (await mine()).filter(b => !meta.skip.includes(b.id) && (waiting(b) || missing(b))).length + meta.del.length; },

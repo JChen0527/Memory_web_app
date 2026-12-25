@@ -3,6 +3,7 @@ import { box, random, rewrap } from './crypto.js';
 import { Fail } from './http.js';
 import { sniff, strip } from './media.js';
 import { draw } from './foil.js';
+import { deed, earn, progress } from './unlock.js';
 export const LIMIT = { balls: 200, file: 20 * 1048576, user: 100 * 1048576, site: 9 * 1073741824 };
 const ID = /^[\w-]{3,40}$/, ENVS = ['forest', 'city', 'snow'], fin = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
 const bad = () => { throw new Fail(400, 'bad_ball'); }, str = (v, n) => typeof v === 'string' && v.length <= n ? v : bad();
@@ -26,14 +27,14 @@ export async function open(env, user) {
   const drop = async rows => { if (!rows.length) return; const n = rows.reduce((a, r) => a + r.size, 0); // 先記進待刪清單再刪檔，中途失敗排程會補刪
     await D.batch([...rows.map(r => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(r.r2, r.size)), ...rows.map(r => D.prepare('DELETE FROM media WHERE id = ? AND user_id = ?').bind(r.id, uid)), D.prepare('UPDATE users SET bytes = MAX(0, bytes - ?) WHERE id = ?').bind(n, uid)]); await sweep(env, rows.map(r => r.r2)); };
   return {
-    async me() { const p = (await D.prepare('SELECT provider FROM identities WHERE user_id = ?').bind(uid).all()).results.map(x => x.provider), n = await D.prepare('SELECT COUNT(*) n FROM balls WHERE user_id = ? AND deleted = 0').bind(uid).first('n'); return { id: uid, admin: isAdmin(env, uid), name: user.name ? await b.open(user.name, 'name') : '', providers: p, balls: n, bytes: user.bytes, limit: { balls: LIMIT.balls, bytes: LIMIT.user, file: LIMIT.file }, now: Date.now() }; },
+    async me() { const p = (await D.prepare('SELECT provider FROM identities WHERE user_id = ?').bind(uid).all()).results.map(x => x.provider), n = await D.prepare('SELECT COUNT(*) n FROM balls WHERE user_id = ? AND deleted = 0').bind(uid).first('n'); return { id: uid, admin: isAdmin(env, uid), name: user.name ? await b.open(user.name, 'name') : '', providers: p, balls: n, bytes: user.bytes, unlock: await progress(D, uid), limit: { balls: LIMIT.balls, bytes: LIMIT.user, file: LIMIT.file }, now: Date.now() }; },
     async rename(o) { const n = str(o.name, 12).trim(); if (!n) throw new Fail(400, 'bad_name'); await D.prepare('UPDATE users SET name = ? WHERE id = ?').bind(await b.seal(n, 'name'), uid).run(); },
     async balls(since) { const r = (await D.prepare('SELECT * FROM balls WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 50').bind(uid, since).all()).results, m = await files(); return { balls: await Promise.all(r.map(x => show(x, m))), more: r.length === 50, now: Date.now() }; },
     async put(id, o) {
-      ballId(id); if (!Number.isInteger(o.rev) || o.rev < 0) bad(); const d = check(o), now = Date.now(); if (o.rev > 0 && !isAdmin(env, uid)) { const x = await one(id); if (x && !x.deleted) noSkip(d, await b.open(x.state, 's:' + id), now); } const c = await b.seal(d.content, 'c:' + id), s = await b.seal(d.state, 's:' + id);
+      ballId(id); if (!Number.isInteger(o.rev) || o.rev < 0) bad(); const d = check(o), now = Date.now(); let old = null; if (o.rev > 0) { const x = await one(id); if (x && !x.deleted) { old = await b.open(x.state, 's:' + id); if (!isAdmin(env, uid)) noSkip(d, old, now); } } const c = await b.seal(d.content, 'c:' + id), s = await b.seal(d.state, 's:' + id);
       const q = o.rev === 0 ? D.prepare('INSERT INTO balls SELECT ?1, ?2, 1, (SELECT seq FROM users WHERE id = ?1), 1, ?3, ?4, 0, ?5 WHERE (SELECT COUNT(*) FROM balls WHERE user_id = ?1 AND deleted = 0) < ?6 AND NOT EXISTS (SELECT 1 FROM balls WHERE user_id = ?1 AND id = ?2)').bind(uid, id, c, s, now, LIMIT.balls)
         : D.prepare('UPDATE balls SET rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), content = ?3, state = ?4, updated = ?5 WHERE user_id = ?1 AND id = ?2 AND rev = ?6 AND deleted = 0').bind(uid, id, c, s, now, o.rev);
-      const r = await D.batch([bump, q]); if (r[1].meta.changes === 1) return { rev: o.rev + 1, now };
+      const r = await D.batch([bump, q]); if (r[1].meta.changes === 1) { const did = deed(id, d, old, now); return { rev: o.rev + 1, now, ...did && { unlock: await earn(D, uid, did, now) } }; }
       const x = await one(id); if (x) throw new Fail(409, 'conflict', { ball: await show(x, await files(id)) }); throw o.rev === 0 ? new Fail(409, 'too_many') : new Fail(404, 'not_found');
     },
     async remove(id) { ballId(id); const r = await D.batch([bump, D.prepare("UPDATE balls SET deleted = 1, content = '', state = '', rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), updated = ?3 WHERE user_id = ?1 AND id = ?2 AND deleted = 0").bind(uid, id, Date.now())]); if (!r[1].meta.changes) throw new Fail(404, 'not_found'); await drop((await D.prepare('SELECT * FROM media WHERE user_id = ? AND ball_id = ?').bind(uid, id).all()).results); },
@@ -48,7 +49,7 @@ export async function open(env, user) {
     },
     async file(mid) { const r = await D.prepare('SELECT r2, type, size FROM media WHERE id = ? AND user_id = ?').bind(mid, uid).first(); if (!r) throw new Fail(404, 'not_found'); const f = await env.FILES.get(r.r2, { ssecKey: await b.file() }); if (!f) throw new Fail(404, 'not_found'); return { body: f.body, type: r.type, size: r.size }; },
     async detach(mid) { const r = await D.prepare('SELECT * FROM media WHERE id = ? AND user_id = ?').bind(mid, uid).first(); if (!r) throw new Fail(404, 'not_found'); await drop([r]); await D.batch([bump, D.prepare('UPDATE balls SET seq = (SELECT seq FROM users WHERE id = ?1) WHERE user_id = ?1 AND id = ?2').bind(uid, r.ball_id)]); },
-    async destroy() { const r = (await D.prepare('SELECT r2, size FROM media WHERE user_id = ?').bind(uid).all()).results; for (let i = 0; i < r.length; i += 50) await D.batch(r.slice(i, i + 50).map(x => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(x.r2, x.size))); await D.batch(['media', 'balls', 'sessions', 'identities', 'logins', 'events'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)).concat(D.prepare('DELETE FROM users WHERE id = ?').bind(uid))); await sweep(env, r.map(x => x.r2)); }
+    async destroy() { const r = (await D.prepare('SELECT r2, size FROM media WHERE user_id = ?').bind(uid).all()).results; for (let i = 0; i < r.length; i += 50) await D.batch(r.slice(i, i + 50).map(x => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(x.r2, x.size))); await D.batch(['media', 'balls', 'deeds', 'unlocks', 'sessions', 'identities', 'logins', 'events'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)).concat(D.prepare('DELETE FROM users WHERE id = ?').bind(uid))); await sweep(env, r.map(x => x.r2)); }
   };
 }
 export async function sweep(env, only) { // 真的刪掉檔案後才把容量還回去

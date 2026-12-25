@@ -20,5 +20,10 @@ def apply(s):
     rep("window.MoliangKit={mount};","window.MoliangKit={mount,film:LIB+SHINE};");rep("const IN=LIB+`","const SHINE=`"+SH+"`;const IN=LIB+`");rep("if(!vis||!ready||document.hidden)","if(nap||!vis||!ready||document.hidden)");rep("function loop(t){","let nap=false;function loop(t){")
     rep("st.seekTo=b.age>.02","st.seekTo=opt.glow!==false&&(b.age>.02")
     rep("b.k2[1]>.02?ease(clamp((p-.62)/.14)):0;","b.k2[1]>.02)?ease(clamp((p-.62)/.14)):0;")
-    rep("const api={","const api={nap(v){nap=!!v;wake=T;},get opened(){return I.open;},look(y,p){I.yaw=y;I.pit=p;I.vy=I.vp=0;wake=T;},foil(i,k){if(!MD[i]||!(MD[i].kd===1||MD[i].kd===2))return;MD[i].foil=k;wake=T;},")
+    # cards lean a little with the phone, as if they float still while the phone turns around them (works with ball rolling switched off too)
+    rep("const mo=e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;","let lb=null;const mo=e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;{const an=(screen.orientation&&screen.orientation.angle||0)*Math.PI/180,x=g.x*Math.cos(an)+g.y*Math.sin(an),sg=/iPhone|iPad/.test(navigator.userAgent)?1:-1;lb=lb||[x,g.z];lb[0]+=(x-lb[0])*.004;lb[1]+=(g.z-lb[1])*.004;const a=clamp(sg*(x-lb[0])/9.8*2.2,-1,1),b=clamp(sg*(g.z-lb[1])/9.8*-2.2,-1,1);lean=[(lean?lean[0]:0)*.8+a*.2,(lean?lean[1]:0)*.8+b*.2];if(st.mode==='inside'&&I.open>=0)wake=T;}")
+    rep("const I={yaw:0,","let lean=null;const I={yaw:0,")
+    rep("ty=o?near(I.cy[i],I.yaw+(I.flip?Math.PI:0))","lx=lean?lean[0]*.30:0,lz=lean?lean[1]*.24:0,ty=o?near(I.cy[i],I.yaw+lx+(I.flip?Math.PI:0))")
+    rep("tp=o?(I.flip?-I.pit:I.pit):0","tp=o?(I.flip?-I.pit-lz:I.pit+lz):0")
+    rep("const api={","const api={get lean(){return lean;},nap(v){nap=!!v;wake=T;},get opened(){return I.open;},look(y,p){I.yaw=y;I.pit=p;I.vy=I.vp=0;wake=T;},foil(i,k){if(!MD[i]||!(MD[i].kd===1||MD[i].kd===2))return;MD[i].foil=k;wake=T;},")
     return s
