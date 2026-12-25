@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--pine:#14302a;--deep:#0d231e;--ink:#f5f2e7;--dim:#bccbc0;--gold:#f5c35b;--dark:#2a1a05;--soft:rgba(245,242,231,.12);--rule:rgba(245,242,231,.18);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px);--vt:0px;--vh:100%;--shade:0 1px 8px rgba(6,18,14,.8),0 0 2px rgba(6,18,14,.6)}
+:root{color-scheme:dark;--pine:#14302a;--deep:#0d231e;--ink:#f5f2e7;--dim:#bccbc0;--gold:#f5c35b;--dark:#2a1a05;--soft:rgba(245,242,231,.12);--rule:rgba(245,242,231,.18);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px);--paper:#f0e6d0;--bark:#2a2014;--vt:0px;--vh:100%;--shade:0 1px 8px rgba(6,18,14,.8),0 0 2px rgba(6,18,14,.6)}
 [hidden]{display:none!important}*{box-sizing:border-box}.sprite{position:absolute;width:0;height:0}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--pine);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 .kai{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-weight:700}p{margin:0}
@@ -34,7 +34,7 @@ h1,h2{margin:0;font-size:32px;line-height:1.2;font-weight:700}#ballT{font-size:c
 #shelf,#inside{position:fixed;inset:0;pointer-events:none}#inside button{pointer-events:auto}#inside p{text-shadow:var(--shade)}
 #inState{position:absolute;left:16px;right:16px;top:calc(var(--t) + 22px);text-align:center;font-size:15px}#inTip{position:absolute;left:16px;right:16px;bottom:calc(var(--b) + 80px);text-align:center;font-size:15px}#bOut{position:absolute;left:50%;translate:-50% 0;bottom:calc(var(--b) + 20px);min-height:48px;padding:0 28px;border-radius:14px;background:rgba(20,48,42,.86);box-shadow:none}
 
-/* 珍藏回憶 */
+/* 所有回憶 */
 #shelf>*{transition:opacity .35s}.suck #shelf>*{opacity:0;pointer-events:none}
 #card{pointer-events:auto}#cardInfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}#cardInfo>div{flex:1;min-width:0}#cName{font-size:25px;line-height:1.25;overflow-wrap:anywhere}#cState{margin-top:2px;font-size:15px;color:var(--dim)}#cMore{background:var(--soft)}#cOpen{min-height:56px;min-width:96px;border-radius:14px}#cDel{flex:1 0 100%;min-height:48px;color:#ffab9c;background:rgba(255,120,95,.14)}#cDel[data-sure]{background:#b23c26;color:#fff;font-weight:700}
 #places{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}#places button{min-height:54px;padding:0;line-height:1.25;font-weight:500}#places small{display:block;font-size:13px;font-weight:500;pointer-events:none}#places button[aria-pressed=true]{background:var(--ink);color:var(--pine);font-weight:700}.locked{opacity:.55}
@@ -79,3 +79,12 @@ body:has(#dLogin[open]) #load.off{display:none}
 /* 鍵盤開著：視窗只佔看得到的範圍，名牌預覽先收起來，把位置讓給輸入欄 */
 .kb dialog[open]:not(.sheet,#dSet,#dLogin){top:calc(var(--vt) + 8px);bottom:auto;margin-top:0;max-height:calc(var(--vh) - 16px);padding:16px 18px}
 .kb .sheet[open]{top:var(--vt);bottom:auto;height:var(--vh)}.kb #nPlate{display:none}.kb #fNew{height:100%;padding:10px 16px;border-radius:0}.kb #fNew header{margin-bottom:6px}.kb #fNew header>div{display:flex;align-items:baseline;flex-direction:row-reverse;gap:10px}.kb #fNew h2{font-size:20px}.kb #nStep{font-size:14px}.kb #fNew .round{width:44px;height:44px;min-height:44px}.kb .steps{margin-bottom:8px}.kb #fNew label{margin:8px 0 4px}.kb #nText{height:84px}.kb #fNew .acts>*{min-height:46px}
+
+/* 收起介面 */
+.dock>.tuck{position:absolute;right:0;top:-56px;color:var(--ink)}.bare :is(#top,#panel,#card,#shelf>header,#hint){visibility:hidden}
+#bareBar{position:fixed;right:12px;bottom:calc(var(--b) + 12px);display:flex;gap:8px;opacity:.8}#bareBar[hidden]{display:none}#bShow{display:flex;align-items:center;gap:6px;padding:0 18px 0 14px}#bFull .on,#bFull.on .off{display:none}#bFull.on .on{display:block}
+
+/* 所有回憶：整塊換成米色，和單顆球的墨綠一眼分開；首頁的入口也是同一個米色 */
+#bShelf{background:var(--paper);color:var(--bark);font-weight:700;border-radius:14px;padding:0 10px}
+#card{background:var(--paper);color:var(--bark)}#card :is(.tabs button,#cMore){color:var(--bark)}#card #cState{color:#5c5140}#card #cMore{background:rgba(42,32,20,.1)}#card :is(#cOpen,#bClose){background:var(--pine);color:var(--ink);font-weight:700}#card #bClose{border-radius:14px;padding:0 10px}
+#card #places button{background:rgba(42,32,20,.09);color:var(--bark)}#card #places button[aria-pressed=true]{background:var(--pine);color:var(--ink)}#card #cDel{color:#9a2c18;background:rgba(178,60,38,.12)}#card #cDel[data-sure]{background:#b23c26;color:#fff}

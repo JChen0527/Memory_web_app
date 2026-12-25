@@ -39,7 +39,9 @@ const skinOf = ([h], k = 1) => ({ k: envOf(h.env).kind, age: ageCurve(h.days * k
 const maskProg = m => { if (!m) return 0; let a = 0, b = 0; for (let j = 0; j < 128; j += 2) { const w = Math.sin((j + .5) / 128 * Math.PI); for (let i = 0; i < 256; i += 4) { a += w; b += w * clamp((m[j * 256 + i] / 255 - .25) / .45); } } return b / a; };
 const dirtOf = (hist, p) => sumOf(hist) / FULL * (1 - p); // 外觀、文字、雜訊、收納都用這個數字
 const dLabel = d => d < .5 ? '剛剛' : d < FULL - .5 ? Math.max(1, Math.round(d)) + '\u00a0天' : '1\u00a0個月';
-const stage = (hist, p) => { const d = dirtOf(hist, p), h = hist.reduce((a, x) => x.days >= a.days ? x : a), a = ageCurve(d * FULL); return d < .015 ? '亮著' : envOf(h.env).stages[a < .30 ? 0 : a < .55 ? 1 : a < .84 ? 2 : 3] + `\u00a0${Math.max(1, Math.round(d * 100))}%`; };
+// 看起來乾不乾淨：整顆擦完，或根本還沒變舊。跟核心用同一條線（0.05），不能拿舊度去乘，不然剛放幾天的球沒擦完就會說亮了
+const isLit = (hist, p) => p >= 1 || ageCurve(sumOf(hist)) <= .05;
+const stage = (hist, p) => { const d = dirtOf(hist, p), h = hist.reduce((a, x) => x.days >= a.days ? x : a), a = ageCurve(d * FULL); return isLit(hist, p) ? '亮著' : envOf(h.env).stages[a < .30 ? 0 : a < .55 ? 1 : a < .84 ? 2 : 3] + `\u00a0${Math.max(1, Math.round(d * 100))}%`; };
 // 真的放了幾天：從放進來那天算起，照日曆換日。跟舊度、清潔無關
 const sinceOf = b => Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(b.made).setHours(0, 0, 0, 0)) / DAY));
 const stageName = (hist, p) => stage(hist, p).split('\u00a0')[0];
@@ -61,8 +63,18 @@ const ballOpt = b => ({ name: b.name, seed: seedOf(b.id), ...skinOf(b.hist), ...
 function stageBall(b) { cur = b; b.mask = maskNow(b); b.hist = live(b); b.last = Date.now(); prog = maskProg(b.mask); dirty = false; return { ball: ballOpt(b), mask: b.mask, home: homeOf(b) }; }
 async function openBall(b) { await saveNow(); const o = stageBall(b); kit.set({ ...o, ball: null }); kit.opt.ball = o.ball; await go(o.home); audio.env(soundOf(b)); }
 function view() {
-  const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = inn || room || cleaning; $('topNav').hidden = !!guest; $('panel').hidden = inn || room || !!guest; $('guestBar').hidden = inn || room || cleaning || !guest; $('clean').hidden = !cleaning; const held = isHeld(cur); for (const i of ['bClean', 'bEnter', 'gClean', 'gIn', 'bSend']) $(i).hidden = held; $('bKey').hidden = $('gKey').hidden = !held; $('rDays').disabled = held; if (cur) $('bKey').textContent = $('gKey').textContent = `解鎖「${envOf(cur.hist[0].env).name}」後才能打開`; if (cleaning) $('panel').hidden = true; if (cur?.empty) $('bClean').hidden = true; if (inn || room) hint(''); ui(); syncNav();
+  const inn = mode === 'inside', room = mode === 'room'; $('inside').hidden = !inn; $('shelf').hidden = !room; $('top').hidden = inn || room || cleaning; $('topNav').hidden = !!guest; $('panel').hidden = inn || room || !!guest; $('guestBar').hidden = inn || room || cleaning || !guest; $('clean').hidden = !cleaning; const held = isHeld(cur); for (const i of ['bClean', 'bEnter', 'gClean', 'gIn', 'bSend']) $(i).hidden = held; $('bKey').hidden = $('gKey').hidden = !held; $('rDays').disabled = held; if (cur) $('bKey').textContent = $('gKey').textContent = `解鎖「${envOf(cur.hist[0].env).name}」後才能打開`; if (cleaning) $('panel').hidden = true; if (cur?.empty) $('bClean').hidden = true; if (inn || room) hint(''); ui(); syncNav(); bareUI();
 }
+/* 收起介面：只留場景和球，右下角可以叫回來。會記住。清潔、看別人的球、空的球時照常顯示 */
+let bare = false; try { bare = localStorage.getItem('ml_bare') === '1'; } catch { }
+function bareUI() { const off = bare && !guest && !cleaning && !cur?.empty && (HOME.includes(mode) || mode === 'room' && sel < 0); document.body.classList.toggle('bare', off); $('bareBar').hidden = !off; }
+const setBare = v => { bare = v; try { localStorage.setItem('ml_bare', v ? '1' : '0'); } catch { } bareUI(); if (v) hint(''); };
+document.querySelectorAll('.tuck').forEach(b => b.onclick = () => { setBare(true); if (mode === 'room') { kit.unpick(); pickShelf(-1); } $('bShow').focus({ preventScroll: true }); }); $('bShow').onclick = () => setBare(false);
+/* 全螢幕：iPhone 的瀏覽器不支援網頁全螢幕，就不顯示 */
+const fsOk = !!document.fullscreenEnabled; $('fsRow').hidden = $('bFull').hidden = !fsOk;
+const fsUI = () => { const on = !!document.fullscreenElement; $('setFull').classList.toggle('on', on); $('setFull').setAttribute('aria-checked', on); $('bFull').setAttribute('aria-label', on ? '離開全螢幕' : '全螢幕'); $('bFull').classList.toggle('on', on); };
+const fsGo = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { $('dSet').close(); await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } } catch { toast('這個瀏覽器不能切換全螢幕'); } };
+$('setFull').onclick = $('bFull').onclick = fsGo; document.addEventListener('fullscreenchange', () => { tall = 0; fsUI(); }); fsUI();
 /* 清潔：球停在畫面中央，球上摸是清潔，球外拖曳是旋轉 */
 let cleaning = false;
 function setClean(v) { if (v && isHeld(cur)) return needKey(cur); if (busy || cleaning === v || !HOME.includes(mode)) return; cleaning = v; left = ''; snap = null; kit.clean(v); hint(''); if (!v) { pull(); save(); } view(); }
@@ -114,9 +126,9 @@ addEventListener('click', e => { const t = e.target.closest?.('[data-lock]')?.da
 let tod = null; const nowTod = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 const LEFT = { f: '快好了，發亮的地方再摸一摸', l: '還有一塊在右後方，從球外往左拖', r: '還有一塊在左後方，從球外往右拖', d: '還有一塊在上面後方，從球外往下拖', u: '還有一塊在底下，從球外往上拖' }; let left = '';
 function ui() {
-  if (!cur) return; const dirt = dirtOf(cur.hist, prog), nothing = prog >= 1 || dirt < .004, pc = nothing ? 0 : Math.max(1, Math.round(dirt * 100)), place = envOf(cur.hist.at(-1).env).name, since = sinceOf(cur);
+  if (!cur) return; const dirt = dirtOf(cur.hist, prog), nothing = isLit(cur.hist, prog), pc = nothing ? 0 : Math.max(1, Math.round(dirt * 100)), place = envOf(cur.hist.at(-1).env).name, since = sinceOf(cur);
   $('ballT').textContent = $('cleanT').textContent = cur.name; $('state').textContent = [guest ? '' : place, cur.empty ? '還沒有回憶' : cur.from ? cur.from + '分享的' : '', cur.empty || guest ? '' : since ? `放了\u00a0${since}\u00a0天` : '今天放的'].filter(Boolean).join('　');
-  $('stageT').textContent = cur.empty ? '乾淨透亮，等一段回憶' : nothing ? '擦亮了，可以走進去看' : stageName(cur.hist, prog); $('oldN').textContent = nothing ? '' : `舊\u00a0${pc}%`; $('oldP').value = $('cleanP').value = pc; $('cleanL').hidden = nothing; $('cleanN').textContent = nothing ? '亮了' : pc + '%'; $('cleanEnd').textContent = nothing ? '完成' : '先這樣';
+  $('stageT').textContent = cur.empty ? '乾淨透亮，等一段回憶' : nothing ? '擦亮了，可以走進去看' : stageName(cur.hist, prog); $('oldN').textContent = nothing ? '' : `舊\u00a0${pc}%`; $('oldP').value = pc; const rest = nothing ? 0 : Math.max(1, Math.ceil((1 - prog) * 100)); $('cleanP').value = rest; $('cleanL').hidden = nothing; $('cleanN').textContent = nothing ? '亮了' : rest + '%'; $('cleanEnd').textContent = nothing ? '完成' : '先這樣';
   $('bEnter').textContent = cur.empty ? '添加回憶' : '回憶'; for (const [c, e] of [['bClean', 'bEnter'], ['gClean', 'gIn']]) { $(c).className = nothing ? 'line' : 'gold'; $(e).className = nothing ? 'gold' : 'line'; } // 一次只有一顆主要的按鈕：髒的時候是清潔，亮了就換成回憶
   $('cleanTip').textContent = nothing ? '已經很亮了，在球外拖曳可以旋轉' : LEFT[left] || '在球上摸是清潔，在球外拖曳是旋轉';
   const old = dirtOf(cur.hist, prog) * FULL; if (!snap) $('rDays').value = toR(old); $('oDays').textContent = dLabel(old); $('rDays').setAttribute('aria-valuetext', dLabel(old)); const t = tod ?? nowTod(), m = Math.round(t * 60) % 1440; $('rTod').value = t; $('oTod').textContent = tod == null ? '現在' : `${String(m / 60 | 0).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`; kit?.light(lightAt(t));
@@ -217,7 +229,7 @@ $('bName').onclick = () => { $('mName').value = cur.name; $('dName').showModal()
 
 /* 添加回憶 */
 let picked = []; const openNew = () => { const I = [...document.querySelectorAll('#nEnv input')], was = I.find(i => i.checked)?.value; for (const i of I) { i.disabled = isFull(i.value); i.checked = false; i.parentElement.querySelector('small').textContent = `${countIn(i.value)}/${ROOM}`; }
-  const ok = I.filter(i => !i.disabled); if (!ok.length) return toast(`每個空間最多 ${ROOM} 顆，都滿了。先到珍藏回憶裡刪掉一顆`); (ok.find(i => mode === 'room' && i.value === at) || ok.find(i => i.value === was) || ok[0]).checked = true; if (cur?.empty && cur.name !== '空的球' && !$('nName').value) $('nName').value = cur.name; setStep(1); plate(); $('dNew').showModal(); }; $('bNew').onclick = openNew;
+  const ok = I.filter(i => !i.disabled); if (!ok.length) return toast(`每個空間最多 ${ROOM} 顆，都滿了。先到所有回憶裡刪掉一顆`); (ok.find(i => mode === 'room' && i.value === at) || ok.find(i => i.value === was) || ok[0]).checked = true; if (cur?.empty && cur.name !== '空的球' && !$('nName').value) $('nName').value = cur.name; setStep(1); plate(); $('dNew').showModal(); }; $('bNew').onclick = openNew;
 /* 三步：寫下、附檔案和日期、選地方。名牌邊打邊看 */
 let step = 1; const TITLE = ['寫下這段回憶', '加上照片和日期', '放在哪裡'], plate = () => { const n = $('nName').value.trim(); $('nPlate').firstElementChild.textContent = n || '名牌預覽'; $('nPlate').classList.toggle('blank', !n); for (const [i, c, m] of [['nName', 'nNameC', 8], ['nText', 'nTextC', 100]]) { const k = $(i).value.length; $(c).textContent = `${k}/${m}`; $(c).classList.toggle('full', k >= m); } };
 function setStep(n) { step = n; for (const d of document.querySelectorAll('[data-step]')) d.hidden = +d.dataset.step !== n; $('nStep').textContent = `第 ${n} 步，共 3 步`; $('dNewT').textContent = TITLE[n - 1]; $('nPrev').textContent = n === 1 ? '先不要' : '上一步'; $('nNext').hidden = n === 3; $('nGo').hidden = n !== 3; document.querySelector('.steps').scrollTop = 0; }
@@ -285,7 +297,7 @@ async function openShelf(p) {
   for (const b of $('places').children) { const on = b.dataset.p === at; b.setAttribute('aria-pressed', on); const n = b.dataset.p && inPlace(b.dataset.p).length, c = b.querySelector('small'); if (b.dataset.p) c.textContent = b.dataset.p === 'all' ? `${n} 顆` : `${n}/${ROOM}`; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } await go('room', e ? '正在走進' + (e.store?.name || e.name) : '正在打開房門'); audio.env(at === HOLD ? envOf('city') : e || soundOf(cur));
 }
 $('places').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p && p !== at) openShelf(p); };
-function pickShelf(i) { sel = i; const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
+function pickShelf(i) { sel = i; bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
 const stageAge = b => { const d = dirtNow(b); return d < .015 ? '亮著' : `舊\u00a0${Math.max(1, Math.round(d * 100))}%`; };
 $('cMore').onclick = () => { const h = $('cDel').hidden; $('cDel').hidden = !h; $('cMore').setAttribute('aria-expanded', h); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; };
 $('bShelf').onclick = () => openShelf(homeOf(cur)); $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel]) { list[sel].p = null; openBall(list[sel]); } };
