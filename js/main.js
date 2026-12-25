@@ -296,6 +296,7 @@ $('fGet').onsubmit = e => { e.preventDefault(); if (!found) look($('gCode').valu
 const gl = $('gl');
 
 /* ---------- 收納：每個場景只放自己的球；「全部」是總收納的房間 ---------- */
+const SIDE = matchMedia('(orientation:landscape) and (min-width:560px)'); SIDE.addEventListener('change', () => kit?.floor(SIDE.matches ? 14 : 92));
 let page = 0, list = [], sel = -1, pose = null; // pose：刪掉一顆後，其他的球留在原位
 const inPlace = p => balls.filter(b => !b.empty && (p === 'all' || homeOf(b) === (p === HOLD ? HOLD : p)));
 // 收起來：球沉進光之門，鏡頭跟著穿進收藏的地方，球再落回它的位置
@@ -306,11 +307,12 @@ async function stow() {
 }
 async function openShelf(p, calm) {
   if (busy) return; if (mode !== 'room') { pull(); await saveNow(); } if (p && p !== at) { at = p; page = 0; } const all = inPlace(at).sort((a, b) => b.made - a.made), P = Math.max(1, Math.ceil(all.length / ROOM)), e = at === 'all' ? null : at === HOLD ? { name: '寄放的空間' } : envOf(at); $('pHold').hidden = !balls.some(b => !b.empty && isHeld(b)); page %= P; list = all.slice(page * ROOM, page * ROOM + ROOM); $('bPage').hidden = P < 2;
+  kit.opt.floor = SIDE.matches ? 14 : 92; // 底部按鈕列佔掉的高度，球滾到它上緣為止
   kit.opt.shelf = list.map(b => { const s = skinOf(live(b), 1 - maskProg(maskNow(b))); return { name: b.name, seed: seedOf(b.id), ...s, ...pose?.get(b) }; }); pose = null; pickShelf(-1); for (const x of ['shelfT', 'today']) if (mode === 'room' && !matchMedia('(prefers-reduced-motion:reduce)').matches) $(x).animate([{ opacity: 0 }, { opacity: 1 }], 700); $('shelfT').textContent = e ? e.store?.name || e.name : '所有回憶'; $('today').textContent = at === HOLD ? '等你解鎖它們的場景' : all.length ? '點一顆看是誰，搖一搖會滾' : '這裡還沒有球';
   for (const b of $('places').children) { const on = b.dataset.p === at; b.setAttribute('aria-pressed', on); const n = b.dataset.p && inPlace(b.dataset.p).length, c = b.querySelector('small'); if (b.dataset.p) c.textContent = b.dataset.p === 'all' ? `${n} 顆` : `${n}/${ROOM}`; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } await go('room', e ? '正在走進' + (e.store?.name || e.name) : '正在打開房門', calm); audio.env(at === HOLD ? envOf('city') : e || soundOf(cur));
 }
 $('places').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p && p !== at) openShelf(p); };
-function pickShelf(i) { sel = i; bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
+function pickShelf(i) { sel = i; kit.floor(SIDE.matches ? 14 : list[i] ? 168 : 92); bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
 const stageAge = b => { const d = dirtNow(b); return d < .015 ? '亮著' : `舊\u00a0${Math.max(1, Math.round(d * 100))}%`; };
 $('cMore').onclick = () => { const h = $('cDel').hidden; $('cDel').hidden = !h; $('cMore').setAttribute('aria-expanded', h); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; };
 $('bShelf').onclick = stow; $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel] && !busy) { list[sel].p = null; openBall(list[sel], true); } };

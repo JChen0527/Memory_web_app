@@ -12,7 +12,7 @@ button:active{filter:brightness(.88)}button:disabled{opacity:.5;cursor:default}:
 .acts{display:flex;gap:10px}.acts>*{flex:1;min-height:56px;border-radius:14px;padding:0 8px}.acts>.gold{flex:1.55}
 .round{display:grid;place-items:center;flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:24px;background:rgba(20,48,42,.82)}.pill{border-radius:24px;min-height:48px;background:rgba(20,48,42,.82);font-size:15px}
 .ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}[aria-pressed=true]>.ic .off,[aria-pressed=false]>.ic .on{display:none}
-.dock{position:absolute;left:50%;translate:-50% 0;bottom:calc(var(--b) + 12px);width:min(520px,calc(100% - 24px));border-radius:22px;background:rgba(20,48,42,.93);padding:16px 16px 8px}
+.dock{position:absolute;left:50%;translate:-50% 0;bottom:calc(var(--b) + 20px);width:min(520px,calc(100% - 24px));border-radius:22px;background:rgba(20,48,42,.93);padding:16px 16px 8px}
 .tabs{display:flex;gap:2px;margin:8px -6px 0}.tabs button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 2px;background:none;font-size:15px;font-weight:500}
 progress{-webkit-appearance:none;appearance:none;display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:rgba(245,242,231,.24)}progress::-webkit-progress-bar{background:rgba(245,242,231,.24)}progress::-webkit-progress-value{background:var(--gold)}progress::-moz-progress-bar{background:var(--gold)}
 .row{display:grid;grid-template-columns:3.4em 1fr 4em;gap:12px;align-items:center;min-height:48px;font-size:16px;font-weight:500}.row output{text-align:right;font-size:15px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -91,6 +91,9 @@ body:has(#dLogin[open]) #load.off{display:none}
 
 /* 平板和電腦：添加回憶改成置中的一張 */
 @media(min-width:600px) and (min-height:560px){#fNew header{grid-template-columns:110px 1fr 110px}.sheet{width:560px;height:min(660px,100% - 32px);margin:auto;border-radius:24px}#fNew{padding:20px 20px 0}.steps{margin:0 -20px;padding-inline:20px}[data-step='1']{padding-bottom:0}@media(pointer:coarse){.sheet{margin-top:16px}}}
+
+/* 所有回憶（直向）：場景分頁在標題下面，底部只留一排動作，地板空出來給球滾 */
+@media not all and (orientation:landscape) and (min-width:560px){#card{left:0;right:0;margin-inline:auto;translate:none;padding:8px 14px}#card .tabs{margin:0 -6px}#card #cardInfo{margin:8px 2px 12px}#places{position:fixed;top:calc(var(--t) + 104px);left:0;right:0;margin-inline:auto;width:min(520px,calc(100% - 24px));padding:5px;border-radius:17px;background:var(--paper)}#places button{min-height:48px;border-radius:12px}#shelfT{font-size:30px}}
 
 /* 橫向（手機打橫、電腦）：左邊是場景，右邊一整條是控制 */
 @media(orientation:landscape) and (min-width:560px){
