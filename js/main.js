@@ -163,7 +163,7 @@ const readGift = t => { const g = decodeGift(String(t).replace(/^#/, ''), [...ID
 $('bSend').onclick = () => { if (cur.empty) { toast('這顆還是空的，先放進一個回憶'); return; } pull(); $('sFrom').value ||= pref.name; const h = cur.hist.at(-1); $('sText').textContent = cur.name; $('sAge').textContent = `對方會收到它現在的樣子：${prog >= 1 ? '亮著的' : `在${envOf(h.env).name}放了\u00a0${dLabel(h.days)}，${stage(cur.hist, prog)}`}。`; $('sOut').hidden = true; $('sLog').textContent = cur.sent.length ? '送出紀錄：' + cur.sent.map(s => new Date(s).toLocaleDateString('zh-TW')).join('、') : ''; $('dSend').showModal(); };
 $('fSend').onsubmit = async e => {
   e.preventDefault(); const url = location.href.split('#')[0] + '#' + encodeGift(giftOf()), text = '有人分享了一段記憶給你', sent = () => { if (!cur.sample) { cur.sent.push(Date.now()); save(); } };
-  if (navigator.share) try { await navigator.share({ title: '摸亮', text, url }); sent(); $('dSend').close(); return; } catch (x) { if (x.name === 'AbortError') return; }
+  if (navigator.share) try { await navigator.share({ title: '摸亮 Moliang', text, url }); sent(); $('dSend').close(); return; } catch (x) { if (x.name === 'AbortError') return; }
   const msg = text + '\n' + url, o = $('sOut'); o.value = msg; o.hidden = false; let ok = true; try { await navigator.clipboard.writeText(msg); } catch { ok = false; o.focus(); o.select(); } sent(); toast(ok ? '這個瀏覽器沒有分享選單，已經複製好，貼給對方就可以' : '請長按下方文字複製'); };
 $('sPrev').onclick = () => { const g = readGift(encodeGift(giftOf())); $('dSend').close(); receive(g, cur); };
 const giftBall = g => fresh({ id: 'g' + uid(), name: g.n || '未命名', text: g.t, from: g.f, hist: g.h, mask: openMask(g.m), gift: 1 });
