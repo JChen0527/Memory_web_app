@@ -1,0 +1,6 @@
+module.exports = async ({ p, log, S, ev }) => { // 每個空間往四面八方用力丟：10 顆一樣大、不穿過牆和樹、不掉出去
+  for (const m of (process.env.M || 'forest,city,snow,room,hollow,shop,cabin,gray').split(',')) {
+    await ev(`(async()=>{const k=__ml.kit;k.opt.pile=true;k.opt.shelf=Array.from({length:12},(_,i)=>({name:'第'+i,seed:i*.07,k:i%3,age:(i%5)/5}));await k.go('${m}');k.step(240);return 1})()`);
+    log(m, await ev(`(()=>{const k=__ml.kit,B=k.balls,D=b=>b.r-k.hard(b.p);let peak=0,out=0;const T=performance.now();for(let t=0;t<(+'${process.env.T||8}');t++){B.forEach((b,i)=>{const a=(i+t*.37)/B.length*6.283;b.v=[Math.cos(a)*14,Math.sin(a)*14,2+t%3*2]});k.reset&&0;k.throwB(0,B[0].v);for(let s=0;s<25;s++){k.step(4);for(const b of B){peak=Math.max(peak,D(b));if(Math.abs(b.p[0])>3.1||b.p[1]>5.6||b.p[1]<-3.1||b.p[2]<-.6||!isFinite(b.p[0]))out++}}}
+      const ms=(performance.now()-T)/800;for(let s=0;s<6;s++){B.forEach(b=>b.v[2]-=.001);k.throwB(0,B[0].v);k.step(90)}let pen=0;B.forEach((a,i)=>B.forEach((b,j)=>{if(j>i)pen=Math.max(pen,a.r+b.r-Math.hypot(...a.p.map((x,q)=>x-b.p[q])))}));const g=k.ground;return JSON.stringify({n:B.length,size:[...new Set(B.map(b=>b.r))],out,peakIn:+peak.toFixed(2),restIn:+Math.max(...B.map(D)).toFixed(3),ballBall:+pen.toFixed(3),msPerStep:+ms.toFixed(2)})})()`)); if (process.env.SHOT) { await p.waitForTimeout(1500); await S('w_' + m); }; }
+};

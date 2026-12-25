@@ -13,6 +13,9 @@ function check(o) { // 只留下認得的欄位
   const state = { hist: s.hist.map(h => h && ENVS.includes(h.env) && fin(h.days, 0, 30) ? { env: h.env, days: h.days } : bad()), mask: s.mask ?? null, last: fin(s.last, 0, 9e15) ? Math.min(s.last, now) : bad(), polish: fin(s.polish, 0, 1e6) ? Math.floor(s.polish) : bad(), sent: Array.isArray(s.sent) && s.sent.length <= 50 && s.sent.every(x => fin(x, 0, 9e15)) ? s.sent : bad(), q: s.q == null ? null : Array.isArray(s.q) && s.q.length === 4 && s.q.every(x => fin(x, -1.01, 1.01)) ? s.q : bad() };
   return { content, state };
 }
+// 管理員名單只放在 Cloudflare 的 ADMIN_IDS（玩家編號，用逗號分開），前端改不了
+const isAdmin = (env, uid) => String(env.ADMIN_IDS || '').split(',').some(x => x.trim() === uid), sum = h => h.reduce((a, x) => a + x.days, 0);
+function noSkip(d, old, now) { const max = Math.max(0, sum(old.hist)) + Math.max(0, now - old.last) / 864e5 + .05, n = sum(d.state.hist); if (n > max) d.state.hist = d.state.hist.map(h => ({ ...h, days: h.days * max / n })); } // 玩家的球只能照真實時間變舊
 export async function open(env, user) {
   const D = env.DB, uid = user.id, up = await rewrap(env, user); if (up) { await D.prepare('UPDATE users SET dek = ?, kv = ? WHERE id = ? AND kv = ?').bind(up.dek, up.kv, uid, user.kv).run(); Object.assign(user, up); } // 換主金鑰後，玩家下次上線自動換包
   const b = await box(env, user), one = id => D.prepare('SELECT * FROM balls WHERE user_id = ? AND id = ?').bind(uid, id).first();
@@ -22,11 +25,11 @@ export async function open(env, user) {
   const drop = async rows => { if (!rows.length) return; const n = rows.reduce((a, r) => a + r.size, 0); // 先記進待刪清單再刪檔，中途失敗排程會補刪
     await D.batch([...rows.map(r => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(r.r2, r.size)), ...rows.map(r => D.prepare('DELETE FROM media WHERE id = ? AND user_id = ?').bind(r.id, uid)), D.prepare('UPDATE users SET bytes = MAX(0, bytes - ?) WHERE id = ?').bind(n, uid)]); await sweep(env, rows.map(r => r.r2)); };
   return {
-    async me() { const p = (await D.prepare('SELECT provider FROM identities WHERE user_id = ?').bind(uid).all()).results.map(x => x.provider), n = await D.prepare('SELECT COUNT(*) n FROM balls WHERE user_id = ? AND deleted = 0').bind(uid).first('n'); return { id: uid, name: user.name ? await b.open(user.name, 'name') : '', providers: p, balls: n, bytes: user.bytes, limit: { balls: LIMIT.balls, bytes: LIMIT.user, file: LIMIT.file }, now: Date.now() }; },
+    async me() { const p = (await D.prepare('SELECT provider FROM identities WHERE user_id = ?').bind(uid).all()).results.map(x => x.provider), n = await D.prepare('SELECT COUNT(*) n FROM balls WHERE user_id = ? AND deleted = 0').bind(uid).first('n'); return { id: uid, admin: isAdmin(env, uid), name: user.name ? await b.open(user.name, 'name') : '', providers: p, balls: n, bytes: user.bytes, limit: { balls: LIMIT.balls, bytes: LIMIT.user, file: LIMIT.file }, now: Date.now() }; },
     async rename(o) { const n = str(o.name, 12).trim(); if (!n) throw new Fail(400, 'bad_name'); await D.prepare('UPDATE users SET name = ? WHERE id = ?').bind(await b.seal(n, 'name'), uid).run(); },
     async balls(since) { const r = (await D.prepare('SELECT * FROM balls WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 50').bind(uid, since).all()).results, m = await files(); return { balls: await Promise.all(r.map(x => show(x, m))), more: r.length === 50, now: Date.now() }; },
     async put(id, o) {
-      ballId(id); if (!Number.isInteger(o.rev) || o.rev < 0) bad(); const d = check(o), now = Date.now(), c = await b.seal(d.content, 'c:' + id), s = await b.seal(d.state, 's:' + id);
+      ballId(id); if (!Number.isInteger(o.rev) || o.rev < 0) bad(); const d = check(o), now = Date.now(); if (o.rev > 0 && !isAdmin(env, uid)) { const x = await one(id); if (x && !x.deleted) noSkip(d, await b.open(x.state, 's:' + id), now); } const c = await b.seal(d.content, 'c:' + id), s = await b.seal(d.state, 's:' + id);
       const q = o.rev === 0 ? D.prepare('INSERT INTO balls SELECT ?1, ?2, 1, (SELECT seq FROM users WHERE id = ?1), 1, ?3, ?4, 0, ?5 WHERE (SELECT COUNT(*) FROM balls WHERE user_id = ?1 AND deleted = 0) < ?6 AND NOT EXISTS (SELECT 1 FROM balls WHERE user_id = ?1 AND id = ?2)').bind(uid, id, c, s, now, LIMIT.balls)
         : D.prepare('UPDATE balls SET rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), content = ?3, state = ?4, updated = ?5 WHERE user_id = ?1 AND id = ?2 AND rev = ?6 AND deleted = 0').bind(uid, id, c, s, now, o.rev);
       const r = await D.batch([bump, q]); if (r[1].meta.changes === 1) return { rev: o.rev + 1, now };

@@ -229,10 +229,33 @@ def fill(loc,look,size,watt,col=(1,1,1)): # soft light that only belongs to the 
     l=D.lights.new('fill','AREA'); l.shape='RECTANGLE'; l.size,l.size_y=size; l.energy=watt; l.color=col; o=obj('fill',l,loc); o.rotation_euler=(Vector(look)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); o.visible_camera=False; o.visible_glossy=False; FILL.append(o); return o
 def clearglass(name,tint=(.96,.98,.96)): # lets light straight through, keeps the reflections
     k=N(name); f=k.n('ShaderNodeFresnel'); f.inputs[0].default_value=1.45; t=k.n('ShaderNodeBsdfTransparent'); t.inputs[0].default_value=(*tint,1); g=k.n('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value=.03; x=k.n('ShaderNodeMixShader'); k.set(x.inputs[0],f.outputs[0]); k.t.links.new(t.outputs[0],x.inputs[1]); k.t.links.new(g.outputs[0],x.inputs[2]); return k.surf(x)
+SOFT={'snow','v','lf','ground','b','tw','mo','fe','fl','mp','fog','l_','leaf','grass','snowf'}
+def sdf(tag,fogobj,skip=()): # distance from any point to the nearest hard thing, so balls can not pass through walls, trunks or shelves
+    import zlib,collections; from mathutils.bvhtree import BVHTree; from scipy import ndimage as nd
+    dg=bpy.context.evaluated_depsgraph_get(); V=[];F=[];n=0; cnt=collections.Counter(); X0,Y0,Z0,C=-3.2,-3.2,-.4,.1; nx,ny,nz=65,91,46
+    for it in dg.object_instances:
+        o=it.object; nm=o.name.split('.')[0]
+        if o.type not in('MESH','CURVE','FONT') or nm in SOFT or nm in skip or (fogobj and o.original==fogobj): cnt['-'+nm]+=1; continue
+        M=np.array(it.matrix_world); me=o.to_mesh(); v=np.empty(len(me.vertices)*3,'f'); me.vertices.foreach_get('co',v); v=v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
+        if not len(v) or v[:,0].min()>X0+nx*C+1.2 or v[:,0].max()<X0-1.2 or v[:,1].min()>Y0+ny*C+1.2 or v[:,1].max()<Y0-1.2 or v[:,2].min()>Z0+nz*C+1.2: o.to_mesh_clear(); continue
+        me.calc_loop_triangles(); f=np.empty(len(me.loop_triangles)*3,'i'); me.loop_triangles.foreach_get('vertices',f); V.append(v); F.append(f.reshape(-1,3)+n); n+=len(v); cnt[nm]+=1; o.to_mesh_clear()
+    print('RENDER sdf',tag,dict(cnt),flush=True); D_=np.full((nz,ny,nx),1.3,'f')
+    if V:
+        T=BVHTree.FromPolygons(np.concatenate(V).tolist(),np.concatenate(F).tolist())
+        for k in range(nz):
+            for j in range(ny):
+                for i in range(nx):
+                    r=T.find_nearest((X0+i*C,Y0+j*C,Z0+k*C),1.3)
+                    if r[0] is not None: D_[k,j,i]=r[3]
+    lab,_=nd.label(D_>.065); c=lab[int((1.4-Z0)/C),int((.2-Y0)/C),int((0-X0)/C)]; free=lab==c; near=nd.binary_dilation(free,np.ones((3,3,3))) # what the middle of the room can not reach is inside of something
+    ins=nd.distance_transform_edt(~free)*C; S=np.where(free,D_,np.where(near&(D_<.065),0,-ins)); q=np.clip(np.round((S+.5)/1.8*255),0,255).astype('uint8'); q[1:]=q[1:]-q[:-1]
+    b=zlib.compress(q.tobytes(),9); open(out_dir()+tag+'_sdf.bin','wb').write(b); print('RENDER sdf',tag,'tris',sum(map(len,F)),'solid %.2f'%(1-free.mean()),len(b)//1024,'KB',flush=True)
+def out_dir(): return '/home/user/render/env/'
 def bake_env(tag,w,h,spp,L,amb,gz,solids,cam=((0,-6.3,2.7),(0,0,1.25)),fogobj=None,modes='sun,amb,pano,depth,map',ex=0,fstop=None,extra=None):
     import json,time,OpenEXR
     s=bpy.context.scene; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.cycles.sample_clamp_indirect=4; bg=s.world.node_tree.nodes['Background']; c=camera(*cam,math.radians(35)) if not fstop else camera(*cam,math.radians(35),fstop,6.6); mo=modes.split(','); out=f'/home/user/render/env/{tag}_'
     d=Vector((0,0,-1)); d.rotate(L.rotation_euler); sd=-d
+    if 'sdf' in mo: sdf(tag,fogobj)
     if 'map' in mo:
         dg=bpy.context.evaluated_depsgraph_get(); n=96; A=np.zeros((n,n,3),'uint8'); R=random.Random(1); t=time.time(); 
         if fogobj: fogobj.hide_viewport=True; bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get()
