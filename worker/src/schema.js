@@ -1,6 +1,7 @@
 // 資料表由後端自己建立和升級：部署用的權杖沒有資料庫權限。只往後加新檔案，舊檔案上線後就不能再改
 import m1 from '../migrations/0001_init.sql';
-export const MIGRATIONS = [m1]; let done = null;
+import m2 from '../migrations/0002_foil.sql';
+export const MIGRATIONS = [m1, m2]; let done = null;
 const lines = sql => sql.replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean), at = async D => (await D.prepare('SELECT MAX(v) AS v FROM schema_v').first())?.v || 0;
 async function run(D) {
   await D.prepare('CREATE TABLE IF NOT EXISTS schema_v (v INTEGER PRIMARY KEY, at INTEGER NOT NULL)').run();

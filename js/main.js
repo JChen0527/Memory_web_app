@@ -99,12 +99,18 @@ function mix(i = -1) {
 }
 function silence() { clearInterval(fadeT); shown = -1; for (const x of sounds) if (x) { x.el.muted = true; x.el.pause(); } audio.duck(false); }
 document.addEventListener('visibilitychange', () => { if (mode === 'inside') { if (document.hidden) for (const x of sounds) x?.el.pause(); else mix(shown); } });
-const tip = i => { $('inTip').textContent = i >= 0 ? '再點一下翻面，點旁邊放回去' : '點卡片打開看，轉到後面看卡背'; };
+// 閃卡：後端在照片或影片存上去時抽，這裡只負責顯示。新種類往後加
+const FOIL = ['', '虹彩', '星砂', '窗花', '水波', '金箔']; let shine = [], tryK = 0;
+const tip = i => { $('inTip').textContent = i >= 0 ? (shine[i] ? `閃卡・${FOIL[shine[i]] || '新的亮膜'}　` : '') + '再點一下翻面，點旁邊放回去' : '點卡片打開看，轉到後面看卡背'; $('bFoil').hidden = !(i >= 0 && sync.user?.admin && sounds[i]?.k !== 'audio' && i < shine.length); };
+$('bFoil').onclick = () => { const i = kit.opened; if (i < 0) return; tryK = (tryK + 1) % FOIL.length; kit.foil(i, tryK); $('inTip').textContent = tryK ? `預覽・${FOIL[tryK]}` : '預覽・一般卡片'; };
+const foilsOf = b => Object.entries(sync.foils(b.id)).filter(([i, k]) => k && b.medias?.[i]);
+function foilUI() { const n = FOIL.map(() => 0); for (const b of balls) for (const [, k] of foilsOf(b)) if (n[k] != null) n[k]++; $('foilN').textContent = `${n.slice(1).filter(Boolean).length}／${FOIL.length - 1} 種`; $('foilL').replaceChildren(...FOIL.slice(1).map((t, i) => { const e = document.createElement('li'); e.className = n[i + 1] ? 'got f' + (i + 1) : ''; e.textContent = n[i + 1] ? `${t} ×${n[i + 1]}` : '還沒遇到'; return e; })); }
+function gotFoil(id, k, i) { const b = balls.find(x => x.id === id); if (!b) return; if (mode === 'inside' && cur === b && i < shine.length) { shine[i] = k; kit.foil(i, k); } audio.chime(); navigator.vibrate?.([12, 60, 12]); toast(`是閃卡！「${b.name}」裡多了一張${FOIL[k] || '新的亮膜'}`); }
 let sounds = [];
 const mediaOf = f => typeof f !== 'string' && kindOf(f) === 'audio' ? audioOf(f) : new Promise(ok => {   const url = typeof f === 'string' ? f : URL.createObjectURL(f), vid = typeof f !== 'string' && kindOf(f) === 'video'; if (typeof f !== 'string') urls.push(url); const el = document.createElement(vid ? 'video' : 'img'), end = o => ok(o), T = setTimeout(() => end(null), 8000); if (vid) { el.loop = true; el.playsInline = true; el.muted = true; el.preload = 'auto'; el.onloadeddata = () => { clearTimeout(T); end({ src: el, w: el.videoWidth, h: el.videoHeight, video: 1 }); }; } else el.onload = () => { clearTimeout(T); end({ src: el, w: el.naturalWidth, h: el.naturalHeight }); }; el.onerror = () => { clearTimeout(T); end(null); }; el.src = url; });
 async function enter() {
   if (busy || !cur || cleaning || mode === 'inside' || mode === 'room') return; if (isHeld(cur)) return needKey(cur); if (cur.empty) { openNew(); return; } busy = true; pull(); await saveNow(); const src = PHOTO[cur.id] ? [PHOTO[cur.id]] : cur.medias.slice(0, FILES), md = Promise.all(src.map(mediaOf)), d = dirtOf(cur.hist, prog); audio.chime(); hint('');
-  await new Promise(r => kit.enter(r)); const media = (await md).map(m => m && { ...m, fit: PHOTO[cur.id] || m.audio ? 0 : nearFit(m.w, m.h) }).filter(Boolean); sounds = media.map(m => m.audio ? { k: 'audio', el: m.audio } : m.video ? { k: 'video', el: m.src } : null);
+  await new Promise(r => kit.enter(r)); const media = (await md).map((m, i) => m && { ...m, fit: PHOTO[cur.id] || m.audio ? 0 : nearFit(m.w, m.h), foil: m.audio || PHOTO[cur.id] ? 0 : sync.foils(cur.id)[i] || 0 }).filter(Boolean); shine = media.map(m => m.foil); tryK = 0; sounds = media.map(m => m.audio ? { k: 'audio', el: m.audio } : m.video ? { k: 'video', el: m.src } : null);
   kit.set({ memory: { title: cur.name, text: cur.text, date: (cur.date || '').replace(/-/g, '.'), from: cur.from, media }, dirt: d, home: cur.hist.at(-1).env });
   mix(); tip(-1);
   $('inText').textContent = [cur.name, cur.text, cur.date, cur.from].filter(Boolean).join('，'); $('inState').textContent = d > .04 ? `還沒清乾淨，雜訊\u00a0${Math.max(1, Math.round(d * 100))}%` : ''; await go('inside', '正在走進去');
@@ -192,7 +198,7 @@ $('dLogin').addEventListener('cancel', e => e.preventDefault()); $('dLogin').add
 let noServer = false; const canTime = () => noServer || !!sync.user?.admin, roleUI = () => { $('times').hidden = !canTime(); if (!canTime()) { tod = null; snap = null; } };
 async function account() {
   let back = new URLSearchParams(location.search).get('login'); if (back) history.replaceState(history.state, '', location.pathname + location.hash); try { back ||= sessionStorage.getItem('ml_login'); sessionStorage.removeItem('ml_login'); } catch { }
-  let r = null, off = false; try { r = await sync.begin({ changed: refresh, status(s) { said = s; accountUI(); if (!sync.user && sync.expired) gate('登入已經過期，請再登入一次。'); } }); } catch (e) { off = e.status === 404 || e.message === 'backend_off'; }
+  let r = null, off = false; try { r = await sync.begin({ changed: refresh, foil: gotFoil, status(s) { said = s; accountUI(); if (!sync.user && sync.expired) gate('登入已經過期，請再登入一次。'); } }); } catch (e) { off = e.status === 404 || e.message === 'backend_off'; }
   ways = r?.providers || []; noServer = off || (!!r && !ways.length); roleUI(); accountUI(); if (off || (r && !ways.length)) return; if (!r && sync.known) { said = 'offline'; return; } // 登入過、只是斷線：先用手機裡的
   if (!r) return gate('連不上伺服器，請檢查網路後再試一次。', true); if (BACK[back]) toast(BACK[back]); const u = sync.user; if (!u) return gate(back === 'failed' || back === 'cancelled' ? BACK[back] : sync.expired ? '登入已經過期，請再登入一次。' : '');
   if (u.name) { pref.name = u.name; $('setNameN').textContent = $('sFrom').value = u.name; if ($('dHello').open) $('dHello').close(); } else if (pref.name) api.rename(pref.name).catch(() => { });
@@ -221,7 +227,7 @@ function senseUI(wait) {
   if (live) { const d = $('level').firstElementChild.style; d.setProperty('--x', s.tilt[0]); d.setProperty('--y', -s.tilt[1]); }
 }
 let senseWait = false;
-$('bSet').onclick = () => { senseUI(); $('setNameN').textContent = pref.name; $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
+$('bSet').onclick = () => { senseUI(); foilUI(); $('setNameN').textContent = pref.name; $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
 $('setPos').onclick = () => { kit.recenter(); $('dSet').close(); save(); toast('定位重設好了'); };
 $('setSense').onclick = async () => {
   if (kit.sensor.on && kit.sensor.seen) { pref.sense = false; kit.sense(false); senseUI(); return; }
@@ -312,7 +318,7 @@ async function openShelf(p, calm) {
   for (const b of $('places').children) { const on = b.dataset.p === at; b.setAttribute('aria-pressed', on); const n = b.dataset.p && inPlace(b.dataset.p).length, c = b.querySelector('small'); if (b.dataset.p) c.textContent = b.dataset.p === 'all' ? `${n} 顆` : `${n}/${ROOM}`; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } await go('room', e ? '正在走進' + (e.store?.name || e.name) : '正在打開房門', calm); audio.env(at === HOLD ? envOf('city') : e || soundOf(cur));
 }
 $('places').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p && p !== at) openShelf(p); };
-function pickShelf(i) { sel = i; kit.floor(SIDE.matches ? 14 : list[i] ? 168 : 92); bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
+function pickShelf(i) { sel = i; kit.floor(SIDE.matches ? 14 : list[i] ? 168 : 92); bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b), foilsOf(b).length ? `閃卡\u00a0×${foilsOf(b).length}` : ''].filter(Boolean).join('　'); } }
 const stageAge = b => { const d = dirtNow(b); return d < .015 ? '亮著' : `舊\u00a0${Math.max(1, Math.round(d * 100))}%`; };
 $('cMore').onclick = () => { const h = $('cDel').hidden; $('cDel').hidden = !h; $('cMore').setAttribute('aria-expanded', h); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; };
 $('bShelf').onclick = stow; $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel] && !busy) { list[sel].p = null; openBall(list[sel], true); } };

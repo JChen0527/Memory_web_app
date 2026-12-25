@@ -11,14 +11,14 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(meta)); } ca
 const mine = async () => (await store.all()).filter(b => !b.empty && !b.sample && b.name && b.hist?.length), waiting = b => !meta.skip.includes(b.id) && meta.b[b.id]?.sig !== sig(b);
 async function apply(s, seen) { // 把後端的一顆球放進手機；兩邊都改過時，名牌文字以手機上改的為準，舊度以較新的為準
   const m = meta.b[s.id], old = (await mine()).find(b => b.id === s.id); if (s.deleted) { if (old) { await store.del(s.id); seen.add(s.id); } delete meta.b[s.id]; return; }
-  const mid = Object.fromEntries(s.media.map(x => [x.slot, x.id])), same = m && m.rev === s.rev; if (same && s.media.every(x => m.mid[x.slot] === x.id)) return;
+  const mid = Object.fromEntries(s.media.map(x => [x.slot, x.id])), foil = Object.fromEntries(s.media.filter(x => x.foil).map(x => [x.slot, x.foil])), same = m && m.rev === s.rev; if (same && s.media.every(x => m.mid[x.slot] === x.id)) return;
   const edited = old && (!m || sig(old) !== m.sig), b = old ? { ...old } : { id: s.id, medias: [], mask: null }; if (!same) { if (!edited || (m && csig(old) === m.csig)) Object.assign(b, s.content); if (!edited || s.state.last > old.last) Object.assign(b, s.state, { mask: s.state.mask ? un64(s.state.mask) : null }); }
   b.hist = b.hist.map(h => ({ env: envId(h.env), days: h.days })); const have = b.medias?.length || 0; if (s.media.length > have) b.medias = [...b.medias || [], ...await Promise.all(s.media.slice(have).map(async x => new File([await api.media(x.id)], 'm', { type: x.type })))];
-  if (!await store.put(b)) throw new Error('local_full'); seen.add(s.id); meta.b[s.id] = { rev: s.rev, sig: edited ? '' : sig(b), csig: JSON.stringify(s.content), mid: { ...m?.mid, ...mid } }; keep();
+  if (!await store.put(b)) throw new Error('local_full'); seen.add(s.id); meta.b[s.id] = { rev: s.rev, sig: edited ? '' : sig(b), csig: JSON.stringify(s.content), mid: { ...m?.mid, ...mid }, foil: { ...m?.foil, ...foil } }; keep();
 }
 async function push(b, seen, retry = 1) {
-  const m = meta.b[b.id] || { rev: 0, mid: {} }; if (m.sig !== sig(b)) { let r; try { r = await api.put(b.id, { rev: m.rev, content: content(b), state: state(b) }); } catch (e) { if (e.status !== 409 || !e.info.ball || !retry) throw e; await apply(e.info.ball, seen); const n = (await mine()).find(x => x.id === b.id); return n && push(n, seen, 0); } meta.b[b.id] = { rev: r.rev, sig: sig(b), csig: csig(b), mid: m.mid }; keep(); }
-  const now = meta.b[b.id]; for (let i = 0; i < Math.min(5, b.medias?.length || 0); i++) if (!now.mid[i]) { try { now.mid[i] = (await api.attach(b.id, i, b.medias[i])).id; } catch (e) { if (![413, 415, 507].includes(e.status)) { if (e.message === 'slot_used') continue; throw e; } now.mid[i] = 'local'; meta.left = e.message; } keep(); }
+  const m = meta.b[b.id] || { rev: 0, mid: {} }; if (m.sig !== sig(b)) { let r; try { r = await api.put(b.id, { rev: m.rev, content: content(b), state: state(b) }); } catch (e) { if (e.status !== 409 || !e.info.ball || !retry) throw e; await apply(e.info.ball, seen); const n = (await mine()).find(x => x.id === b.id); return n && push(n, seen, 0); } meta.b[b.id] = { rev: r.rev, sig: sig(b), csig: csig(b), mid: m.mid, foil: m.foil }; keep(); }
+  const now = meta.b[b.id]; for (let i = 0; i < Math.min(5, b.medias?.length || 0); i++) if (!now.mid[i]) { try { const r = await api.attach(b.id, i, b.medias[i]); now.mid[i] = r.id; if (r.foil) { (now.foil ||= {})[i] = r.foil; hooks.foil?.(b.id, r.foil, i); } } catch (e) { if (![413, 415, 507].includes(e.status)) { if (e.message === 'slot_used') continue; throw e; } now.mid[i] = 'local'; meta.left = e.message; } keep(); }
 }
 const missing = b => (b.medias || []).slice(0, 5).some((_, i) => !meta.b[b.id]?.mid[i]);
 async function run() {
@@ -35,6 +35,7 @@ export const sync = {
   async begin(h) { hooks = h; const r = await api.me(); user = r.user; if (user) { if (meta.uid && meta.uid !== user.id) { for (const b of await mine()) if (meta.b[b.id] && !waiting(b)) await store.del(b.id); const skip = (await mine()).filter(b => meta.b[b.id]).map(b => b.id); wipe(); meta.skip = skip; } meta.uid = user.id; keep(); } return r; },
   async toAsk() { return meta.asked ? 0 : (await mine()).filter(b => !meta.skip.includes(b.id)).length; },
   async answer(yes) { if (!yes) meta.skip.push(...(await mine()).map(b => b.id)); meta.asked = true; keep(); return run(); },
+  foils(id) { return meta.b[id]?.foil || {}; }, // 哪幾張是閃卡：{ 第幾個檔案: 種類 }
   run, soon(ms = 4000) { if (!user) return; clearTimeout(timer); timer = setTimeout(run, ms); }, removed(id) { if (meta.b[id]) { delete meta.b[id]; meta.del.push(id); keep(); this.soon(500); } },
   async unsaved() { return (await mine()).filter(b => !meta.skip.includes(b.id) && (waiting(b) || missing(b))).length + meta.del.length; },
   async leave() { for (const b of await mine()) if (meta.b[b.id]) await store.del(b.id); wipe(); user = null; }
