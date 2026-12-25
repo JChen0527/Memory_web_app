@@ -298,27 +298,33 @@ const gl = $('gl');
 /* ---------- 收納：每個場景只放自己的球；「全部」是總收納的房間 ---------- */
 let page = 0, list = [], sel = -1, pose = null; // pose：刪掉一顆後，其他的球留在原位
 const inPlace = p => balls.filter(b => !b.empty && (p === 'all' || homeOf(b) === (p === HOLD ? HOLD : p)));
-async function openShelf(p) {
+// 收起來：球沉進光之門，鏡頭跟著穿進收藏的地方，球再落回它的位置
+async function stow() {
+  if (busy || cleaning || mode === 'inside' || mode === 'room') return; const b = cur, fx = !matchMedia('(prefers-reduced-motion:reduce)').matches; if (!fx) return openShelf(homeOf(b)); pull(); await saveNow();
+  busy = true; document.body.classList.add('suck'); audio.stow(); navigator.vibrate?.(14); try { await within(kit.send(0, 1.45), 9000); } catch (e) { console.error(e); } busy = false;
+  try { await openShelf(homeOf(b), 4000); busy = true; await within(kit.arrive(list.indexOf(b)), 9000); } finally { document.body.classList.remove('suck'); busy = false; syncNav(); }
+}
+async function openShelf(p, calm) {
   if (busy) return; if (mode !== 'room') { pull(); await saveNow(); } if (p && p !== at) { at = p; page = 0; } const all = inPlace(at).sort((a, b) => b.made - a.made), P = Math.max(1, Math.ceil(all.length / ROOM)), e = at === 'all' ? null : at === HOLD ? { name: '寄放的空間' } : envOf(at); $('pHold').hidden = !balls.some(b => !b.empty && isHeld(b)); page %= P; list = all.slice(page * ROOM, page * ROOM + ROOM); $('bPage').hidden = P < 2;
   kit.opt.shelf = list.map(b => { const s = skinOf(live(b), 1 - maskProg(maskNow(b))); return { name: b.name, seed: seedOf(b.id), ...s, ...pose?.get(b) }; }); pose = null; pickShelf(-1); $('shelfT').textContent = e ? e.store?.name || e.name : '所有回憶'; $('today').textContent = at === HOLD ? '等你解鎖它們的場景' : all.length ? '點一顆看是誰，搖一搖會滾' : '這裡還沒有球';
-  for (const b of $('places').children) { const on = b.dataset.p === at; b.setAttribute('aria-pressed', on); const n = b.dataset.p && inPlace(b.dataset.p).length, c = b.querySelector('small'); if (b.dataset.p) c.textContent = b.dataset.p === 'all' ? `${n} 顆` : `${n}/${ROOM}`; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } await go('room', e ? '正在走進' + (e.store?.name || e.name) : '正在打開房門'); audio.env(at === HOLD ? envOf('city') : e || soundOf(cur));
+  for (const b of $('places').children) { const on = b.dataset.p === at; b.setAttribute('aria-pressed', on); const n = b.dataset.p && inPlace(b.dataset.p).length, c = b.querySelector('small'); if (b.dataset.p) c.textContent = b.dataset.p === 'all' ? `${n} 顆` : `${n}/${ROOM}`; if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } await go('room', e ? '正在走進' + (e.store?.name || e.name) : '正在打開房門', calm); audio.env(at === HOLD ? envOf('city') : e || soundOf(cur));
 }
 $('places').onclick = e => { const p = e.target.closest('button')?.dataset.p; if (p && p !== at) openShelf(p); };
 function pickShelf(i) { sel = i; bareUI(); const b = list[i]; $('cardInfo').hidden = !b; $('cDel').hidden = true; $('cMore').setAttribute('aria-expanded', false); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; if (b) { const [y, m] = (b.date || '').split('-'); $('cName').textContent = b.name; $('cState').textContent = [y ? `${+y}\u00a0年\u00a0${+m}\u00a0月` : '', at === 'all' ? envOf(b.hist[0].env).name : '', b.from ? b.from + '分享的' : '', stageAge(b)].filter(Boolean).join('　'); } }
 const stageAge = b => { const d = dirtNow(b); return d < .015 ? '亮著' : `舊\u00a0${Math.max(1, Math.round(d * 100))}%`; };
 $('cMore').onclick = () => { const h = $('cDel').hidden; $('cDel').hidden = !h; $('cMore').setAttribute('aria-expanded', h); delete $('cDel').dataset.sure; $('cDel').textContent = '刪除這顆'; };
-$('bShelf').onclick = () => openShelf(homeOf(cur)); $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel] && !busy) { list[sel].p = null; openBall(list[sel], true); } };
+$('bShelf').onclick = stow; $('bPage').onclick = () => { page++; openShelf(); }; $('bClose').onclick = () => openBall(balls.includes(cur) ? cur : balls.at(-1)); $('cOpen').onclick = () => { if (list[sel] && !busy) { list[sel].p = null; openBall(list[sel], true); } };
 $('cDel').onclick = async () => { const b = list[sel]; if (!b || busy) return; if (!$('cDel').dataset.sure) { $('cDel').dataset.sure = 1; $('cDel').textContent = '確定刪除，無法復原'; return; } balls = balls.filter(q => q !== b); if (cur === b) { dirty = false; cur = balls.at(-1); } if (!balls.length) { balls = [emptyBall()]; cur = balls[0]; }
   const i = sel; busy = true; document.body.classList.add('suck'); let stop = 0; try { await store.del(b.id); sync.removed(b.id); audio.swallow(); navigator.vibrate?.([12, 90, 18, 70, 26, 60, 40]); await Promise.race([kit.swallow(i), new Promise(r => { stop = setTimeout(r, 15000); })]); } finally { clearTimeout(stop); document.body.classList.remove('suck'); busy = false; }
   pose = new Map(list.map((x, n) => [x, kit.balls[n]]).filter(([x, k]) => x !== b && k).map(([x, k]) => [x, { p: [...k.p], q: [...k.q], v: [0, 0, 0], keepQ: 1 }])); await openShelf(); toast(`「${b.name}」不見了`); };
 
 /* ---------- 手機的返回鍵：一次退一層，退到底才問要不要離開 ----------
    歷史紀錄的深度 = 底層(0) + 主畫面(1) + 收納或球裡或清潔(+1) + 對話框(+1) */
-let have = history.state?.ml ?? -1, armed = have > 0, skip = 0; if (have < 0) { history.replaceState({ ml: 0 }, ''); have = 0; }
+let have = history.state?.ml ?? -1, armed = have > 0, skip = 0, popping = 0; if (have < 0) { history.replaceState({ ml: 0 }, ''); have = 0; }
 const dlg = () => document.querySelector('dialog[open]'), want = () => !armed || $('dLogin').open || (!pref.name && $('dHello').open) ? 0 : 1 + (mode === 'inside' || mode === 'room' || cleaning ? 1 : 0) + (dlg() ? 1 : 0);
-function syncNav() { if (busy || skip || !$('leave').hidden) return; const w = want(); while (have < w) history.pushState({ ml: ++have }, ''); if (have > w) { skip = 1; const n = w - have; have = w; history.go(n); } }
+function syncNav() { if (busy || skip || popping || !$('leave').hidden) return; const w = want(); while (have < w) history.pushState({ ml: ++have }, ''); if (have > w) { skip = 1; const n = w - have; have = w; history.go(n); } }
 addEventListener('popstate', async e => {
-  if (e.state?.ml == null) return; if (skip) { skip = 0; have = e.state.ml; syncNav(); return; } have = e.state.ml; while (busy) await new Promise(r => setTimeout(r, 80));
+  if (e.state?.ml == null) return; if (skip) { skip = 0; have = e.state.ml; syncNav(); return; } have = e.state.ml; popping++; while (busy) await new Promise(r => setTimeout(r, 80)); popping--; // 動畫播到一半按返回：等播完再退一步，中間不補紀錄
   if (have >= want()) return; if (dlg()) dlg().close(); else if (cleaning) setClean(false); else if (mode === 'inside') await leave(); else if (mode === 'room') await $('bClose').onclick();
   if (have < 1) { armed = false; $('leave').hidden = false; $('leaveNo').focus(); } else syncNav();
 });
