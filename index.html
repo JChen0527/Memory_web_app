@@ -23,7 +23,7 @@
 <p id="hint" hidden></p>
 <section id="panel" class="dock" hidden aria-label="這顆球">
   <div id="times" hidden><button id="bFold" aria-expanded="true">收起時間</button><div class="body">
-    <label class="row"><span>放著</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
+    <label class="row"><span>舊度</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
     <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label>
   </div></div>
   <div class="old"><p><span id="stageT"></span><strong id="oldN"></strong></p><progress id="oldP" max="100" value="0" aria-label="舊度"></progress></div>
@@ -47,11 +47,11 @@
   <div class="end"><button type="button" id="hNo" class="line" data-close hidden>先不要</button><button class="gold" id="hYes">開始</button></div></form></dialog>
 
 <dialog id="dNew" class="sheet" aria-labelledby="dNewT"><p id="nPlate" class="kai" aria-hidden="true"><span></span></p><form id="fNew" novalidate>
-  <header><div><p id="nStep"></p><h2 class="kai" id="dNewT" tabindex="-1"></h2></div><button type="button" class="round" data-close aria-label="先不要"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <header><div><p id="nStep"></p><h2 class="kai" id="dNewT" tabindex="-1" autofocus></h2></div><button type="button" class="round" data-close aria-label="先不要"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="steps">
-  <div data-step="1"><label for="nName">名牌上寫什麼</label><input id="nName" maxlength="8" autocomplete="off" required placeholder="最多八個字"><label for="nText">裡面留一句話</label><textarea id="nText" rows="4" maxlength="100" required placeholder="那天的風、那句話、那個人"></textarea></div>
+  <div data-step="1"><label for="nName">名牌上寫什麼<small id="nNameC"></small></label><input id="nName" maxlength="8" autocomplete="off" required placeholder="最多八個字"><label for="nText">裡面留一句話<small id="nTextC"></small></label><textarea id="nText" rows="4" maxlength="100" required placeholder="那天的風、那句話、那個人"></textarea></div>
   <div data-step="2" hidden><fieldset><legend>照片、影片、聲音（合計最多五個）</legend><ul id="nList" hidden></ul><label id="nAdd"><input id="nMedia" type="file" accept="image/*,video/*,audio/*" multiple><span id="nAddT">加照片、影片或聲音</span></label></fieldset>
-  <p id="nNote" class="note" role="status">走進球裡才看得到。影片最長 15 秒、聲音 60 秒。</p>
+  <p id="nNote" class="note" role="status"></p><dl class="limit"><div><dt>照片</dt><dd>不限大小，會自動縮小</dd></div><div><dt>影片</dt><dd>15 秒、20 MB 以內</dd></div><div><dt>聲音</dt><dd>60 秒、20 MB 以內</dd></div></dl>
   <fieldset><legend>哪一天（可以不填）</legend><div class="date"><select id="nY" aria-label="年"></select><select id="nM" aria-label="月"></select><select id="nD" aria-label="日"></select></div></fieldset></div>
   <div data-step="3" hidden><fieldset><legend class="sr">放在哪裡</legend><div id="nEnv"></div></fieldset><p class="note">放下後就不能換地方了。</p></div>
   </div>

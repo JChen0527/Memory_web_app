@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { store } from './store.js';
 import { envId } from './world.js';
 const KEY = 'ml_sync', b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, un64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const content = b => ({ name: b.name, text: b.text || '', from: b.from || '', date: b.date || '', made: Math.floor(b.made), gift: b.gift ? 1 : 0, ...(b.fit?.some(Boolean) ? { fit: b.fit } : {}) }), state = b => ({ hist: b.hist.slice(-3), mask: b.mask ? b64(b.mask) : null, last: Math.floor(b.last), polish: b.polish || 0, sent: (b.sent || []).slice(-50), q: b.q || null });
+const content = b => ({ name: b.name, text: b.text || '', from: b.from || '', date: b.date || '', made: Math.floor(b.made), gift: b.gift ? 1 : 0 }), state = b => ({ hist: b.hist.slice(-3), mask: b.mask ? b64(b.mask) : null, last: Math.floor(b.last), polish: b.polish || 0, sent: (b.sent || []).slice(-50), q: b.q || null });
 const csig = b => JSON.stringify(content(b)), sig = b => csig(b) + Math.floor(b.last) + '/' + (b.polish || 0);
 let meta = read(), user = null, busy = false, again = false, timer = 0, hooks = { changed() { }, status() { } };
 function read() { try { const m = JSON.parse(localStorage.getItem(KEY)); if (m && m.b) return m; } catch { } return { uid: '', seq: 0, asked: false, b: {}, del: [], skip: [] }; }

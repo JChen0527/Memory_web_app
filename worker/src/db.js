@@ -8,7 +8,7 @@ const bad = () => { throw new Fail(400, 'bad_ball'); }, str = (v, n) => typeof v
 const ballId = id => ID.test(id) ? id : (() => { throw new Fail(404, 'not_found'); })();
 function check(o) { // 只留下認得的欄位
   const c = o.content, s = o.state; if (!c || !s || typeof c !== 'object' || typeof s !== 'object' || !Array.isArray(s.hist) || !s.hist.length || s.hist.length > 3) bad(); const now = Date.now();
-  const content = { name: str(c.name, 8), text: str(c.text, 100), from: str(c.from, 20), date: c.date === '' || /^\d{4}-\d\d-\d\d$/.test(c.date) ? c.date : bad(), made: fin(c.made, 0, 9e15) ? Math.min(c.made, now) : bad(), gift: c.gift ? 1 : 0 }; if (!content.name.trim()) bad(); if (c.fit !== undefined) { if (!Array.isArray(c.fit) || c.fit.length > 5) bad(); content.fit = c.fit.map(x => ['', '16:9', '9:16', '3:2', '2:3'].includes(x) ? x : bad()); }
+  const content = { name: str(c.name, 8), text: str(c.text, 100), from: str(c.from, 20), date: c.date === '' || /^\d{4}-\d\d-\d\d$/.test(c.date) ? c.date : bad(), made: fin(c.made, 0, 9e15) ? Math.min(c.made, now) : bad(), gift: c.gift ? 1 : 0 }; if (!content.name.trim()) bad();
   if (s.mask != null && !(typeof s.mask === 'string' && s.mask.length === 43691 && /^[\w-]+$/.test(s.mask))) bad();
   const state = { hist: s.hist.map(h => h && ENVS.includes(h.env) && fin(h.days, 0, 30) ? { env: h.env, days: h.days } : bad()), mask: s.mask ?? null, last: fin(s.last, 0, 9e15) ? Math.min(s.last, now) : bad(), polish: fin(s.polish, 0, 1e6) ? Math.floor(s.polish) : bad(), sent: Array.isArray(s.sent) && s.sent.length <= 50 && s.sent.every(x => fin(x, 0, 9e15)) ? s.sent : bad(), q: s.q == null ? null : Array.isArray(s.q) && s.q.length === 4 && s.q.every(x => fin(x, -1.01, 1.01)) ? s.q : bad() };
   return { content, state };
