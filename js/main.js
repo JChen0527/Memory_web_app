@@ -25,7 +25,9 @@ let balls = [], cur = null, guest = null, kit = null, mode = '', busy = false, p
 // hist 只有一筆：在哪個場景、放了幾天，最多 FULL；mask 是摸過的地方，清掉的比例由它決定
 // 場景還沒解鎖的球（別人送來的）寄放在灰牆空間：照原場景的材質繼續變舊，解鎖前不能清潔、不能打開
 let opened = IDS, noServer = false; // 打開的場景編號。後端還沒回答前先照手機記得的，都不知道就先全開
-const readOpen = () => { const u = noServer ? null : sync.unlock; opened = u ? u.open.filter(e => !sync.fog.includes(e)) : IDS; }; readOpen();
+// 管理員可以自己把場景鎖起來看效果：只記在這台裝置，不動後端的紀錄
+const shut = () => { if (!sync.user?.admin) return []; try { const a = JSON.parse(localStorage.ml_shut || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const readOpen = () => { const u = noServer ? null : sync.unlock; opened = u ? u.open.filter(e => !sync.fog.includes(e) && !shut().includes(e)) : IDS; }; readOpen();
 const HOLD = 'gray', isHeld = b => !!b && !isOpen(envId(b.hist[0].env), opened), homeOf = b => isHeld(b) ? HOLD : envId(b.hist[0].env), soundOf = b => envOf(isHeld(b) ? 'city' : b.hist[0].env);
 const needKey = b => openLock(envOf(b.hist[0].env).id);
 // 看未解鎖的場景：還差多少；達成了就在這裡擦開霧。try1：管理員預覽，不會動到紀錄
@@ -122,6 +124,12 @@ const cardsOf = () => balls.flatMap(b => foilsOf(b).map(([i, k]) => ({ k, ball: 
 function foilUI() { const n = `${new Set(cardsOf().map(c => c.k)).size}／${FOIL.length - 1}`; $('foilN').textContent = `${n} 種`; $('bCase').textContent = '閃卡 ' + n; }
 // 收集櫃：管理員每一種都多一張預設圖片的樣張，不算進收集數
 let fromSet = false; function openCase(set) { fromSet = set; kit.motion().catch(() => { }); /* iPhone 要在點擊時才能問 */ if (set) $('dSet').close(); kit.nap(true); cabinet.open({ names: FOIL, cards: [...cardsOf(), ...sync.user?.admin ? FOIL.slice(1).map((_, i) => ({ k: i + 1, sample: 1, file: 'assets/photo.webp' })) : []], tilt: () => kit.lean, see: async b => { fromSet = false; $('dFoil').close(); if (busy) return; if (mode !== 'room') pull(); await openBall(b); } }); }
+const lockable = ENVS.filter(e => e.lock); let lockMoved = false;
+function lockUI() { const s = shut(); $('lockList').replaceChildren(...lockable.map(e => { const d = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span'), b = document.createElement('button'), off = s.includes(e.id); d.className = 'lockRow'; n.textContent = e.name; t.textContent = off ? '上鎖中' : '已打開'; b.type = 'button'; b.dataset.id = e.id; b.textContent = off ? '解鎖' : '上鎖'; b.setAttribute('aria-label', `${b.textContent}${e.name}`); d.append(n, t, b); return d; })); $('lockNone').disabled = !s.length; $('lockAll').disabled = s.length === lockable.length; }
+function setShut(a, back) { if (!sync.user?.admin) return; try { localStorage.ml_shut = JSON.stringify(a); } catch { toast('這個瀏覽器記不住設定'); return; } for (const e of lockable) if (sync.fog.includes(e.id)) sync.cleared(e.id); readOpen(); sceneUI(); lockUI(); lockMoved = true; if (back) $('lockList').querySelector(`[data-id="${back}"]`)?.focus({ preventScroll: true }); }
+$('lockList').onclick = e => { const id = e.target.dataset?.id; if (!id) return; const s = shut(); setShut(s.includes(id) ? s.filter(x => x !== id) : [...s, id], id); };
+$('lockNone').onclick = () => setShut([]); $('lockAll').onclick = () => setShut(lockable.map(e => e.id));
+$('dSet').addEventListener('close', () => { if (!lockMoved) return; lockMoved = false; (async () => { for (let i = 0; i < 40 && busy; i++) await new Promise(r => setTimeout(r, 250)); if (mode === 'room') { pose = null; await openShelf(); } else if (mode !== 'inside' && !guest && cur && homeOf(cur) !== mode) await openBall(cur); else if (mode !== 'inside') view(); })(); });
 $('setFog').onclick = () => { $('dSet').close(); openLock('snow', true); };
 $('bCase').onclick = () => openCase(false); $('setCase').onclick = () => openCase(true); $('dFoil').addEventListener('close', () => { cabinet.close(); kit.nap(false); if (fromSet) { fromSet = false; $('bSet').onclick(); } });
 function gotFoil(id, k, i) { const b = balls.find(x => x.id === id); if (!b) return; if (mode === 'inside' && cur === b && i < shine.length) { shine[i] = k; kit.foil(i, k); } audio.chime(); navigator.vibrate?.([12, 60, 12]); toast(`是閃卡！「${b.name}」裡多了一張${FOIL[k] || '新的亮膜'}`); }
@@ -139,7 +147,7 @@ $('bOut').onclick = leave; $('bEnter').onclick = $('gIn').onclick = enter;
 /* 摸到完全乾淨 */
 function polished() { prog = 1; cur.polish++; cur.hist = [{ env: cur.hist.at(-1).env, days: 0 }]; cur.mask = null; cur.last = Date.now(); audio.chime(); setTimeout(() => { setClean(false); hint('亮了，輕點球走進去'); }, 1700); save(); ui(); }
 function onKit(ev, v) {
-  if (ev === 'done') polished(); else if (ev === 'clean') { if (v < 1) { prog = v; save(); ui(); } } else if (ev === 'rub') { rubV = Math.max(rubV, v); hint(''); } else if (ev === 'left') { left = v; ui(); } else if (ev === 'enter') enter(); else if (ev === 'open') { mix(v); tip(v); } else if (ev === 'flip') audio.thud(3, 'forest'); else if (ev === 'poke') audio.poke(v); else if (ev === 'pick') pickShelf(v); else if (ev === 'rest') save(); else if (ev === 'land' || ev === 'hit') { audio.thud(v, mode === 'room' && ['forest', 'reef'].includes(at) ? at : mode); if (v > 4) navigator.vibrate?.(12); } else if (ev === 'throw' || ev === 'grab') { hint(''); save(); } else if (ev === 'hold') { navigator.vibrate?.(18); hint('往下拖拉近，往上拖推遠'); } else if (ev === 'put') { hint(''); save(); } else if (ev === 'fail') fail();
+  if (ev === 'done') polished(); else if (ev === 'clean') { if (v < 1) { prog = v; save(); ui(); } } else if (ev === 'rub') { rubV = Math.max(rubV, v); hint(''); } else if (ev === 'left') { left = v; ui(); } else if (ev === 'enter') enter(); else if (ev === 'open') { mix(v); tip(v); } else if (ev === 'flip') audio.thud(3, 'forest'); else if (ev === 'poke') audio.poke(v); else if (ev === 'pick') pickShelf(v); else if (ev === 'rest') save(); else if (ev === 'land' || ev === 'hit') { audio.thud(v, mode === 'room' && ['forest', 'reef'].includes(at) ? at : mode); if (v > 4) navigator.vibrate?.(12); } else if (ev === 'throw' || ev === 'grab') { hint(''); save(); } else if (ev === 'hold') { navigator.vibrate?.(18); hint('往下拖拉近，往上拖推遠'); } else if (ev === 'put') { hint(''); save(); } else if (ev === 'fail') fail(); else if (ev === 'lost') lostView(); else if (ev === 'back') { clearTimeout(lostT); $('load').classList.add('off'); } else if (ev === 'stuck') again();
 }
 
 /* ---------- 介面 ---------- */
@@ -223,7 +231,7 @@ WIDE.addEventListener('change', () => { if ($('dLogin').open) intro(); }); docum
 function gate(msg, retry) { $('lgErr').textContent = msg; $('lgRetry').hidden = !retry; $('lgApp').hidden = !(IN_APP && ways.includes('google')); if ($('dHello').open) $('dHello').close(); document.querySelectorAll('dialog[open]').forEach(d => d.id !== 'dLogin' && d.close()); if (!$('dLogin').open) $('dLogin').showModal(); intro(); syncNav(); }
 $('dLogin').addEventListener('cancel', e => e.preventDefault()); $('dLogin').addEventListener('close', () => $('dLogin').showModal()); $('lgRetry').onclick = () => location.reload();
 // 調時間只給管理員。是不是管理員由後端判斷，這裡只決定要不要顯示；後端還沒開放時沒有帳號可分，先都看得到
-const canTime = () => noServer || !!sync.user?.admin, roleUI = () => { $('times').hidden = !canTime(); $('fogAdmin').hidden = !sync.user?.admin; if (!canTime()) { tod = null; snap = null; } };
+const canTime = () => noServer || !!sync.user?.admin, roleUI = () => { $('times').hidden = !canTime(); $('fogAdmin').hidden = !sync.user?.admin; if (sync.user?.admin) lockUI(); if (!canTime()) { tod = null; snap = null; } };
 const startOver = () => { gone = true; try { localStorage.removeItem('ml_name'); } catch { } location.reload(); }; // 換人或登出：名字也不留給下一位
 async function account() {
   let back = new URLSearchParams(location.search).get('login'); if (back) history.replaceState(history.state, '', location.pathname + location.hash); try { back ||= sessionStorage.getItem('ml_login'); sessionStorage.removeItem('ml_login'); } catch { }
@@ -377,6 +385,10 @@ addEventListener('hashchange', () => location.reload());
 let rubV = 0; setInterval(() => { audio.rub(cur && envOf(cur.hist.at(-1).env), rubV); rubV *= .45; if (rubV < .02) rubV = 0; }, 100);
 document.addEventListener('visibilitychange', () => { audio.hush(document.hidden); if (document.hidden) saveNow(); else if (cur) { tick(); ui(); } }); addEventListener('pagehide', saveNow); setInterval(() => { tick(); ui(); }, 60000);
 addEventListener('pointerdown', () => cur && audio.start(envOf(cur.hist.at(-1).env)), { passive: true }); addEventListener('click', e => { if (pref.sense && !e.target.closest('#setSense')) kit?.motion(); }, { once: true });
+// 手機把 3D 畫面的記憶體收走時（畫面會變白、左上角一個哭臉）：蓋住畫面、存好進度，核心會自己接回來；等太久才重新載入
+let lostT = 0;
+function lostView() { $('loadmsg').textContent = '正在把畫面接回來'; $('load').classList.remove('off'); dirty = dirty || !guest; saveNow(); clearTimeout(lostT); lostT = setTimeout(again, 6000); }
+function again() { clearTimeout(lostT); if (document.hidden || document.querySelector('dialog[open]')) { lostT = setTimeout(again, 1500); return; } let n = 0; try { const [t, k] = JSON.parse(sessionStorage.ml_lost || '[0,0]'); n = Date.now() - t < 120000 ? k : 0; sessionStorage.ml_lost = JSON.stringify([Date.now(), n + 1]); } catch { n = 9; } if (n < 2) location.reload(); else $('loadmsg').textContent = '畫面暫時接不回來。先關掉幾個分頁，再重新整理。'; }
 const fail = () => { $('load').classList.remove('off'); $('loadmsg').textContent = '這個瀏覽器無法顯示 3D 畫面，請換 Chrome 試試。'; };
 if (!window.__gate) (async () => {
   await store.init(); balls = (await store.all()).map(migrate);
