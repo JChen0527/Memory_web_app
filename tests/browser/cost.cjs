@@ -1,0 +1,4 @@
+module.exports = async ({ p, log, ev, wait }) => { // 一格畫面要多久（等畫完才算）。KIT=另一份核心可對照
+  if (process.env.KIT) { await p.route('**/moliang-kit.js', r => r.fulfill({ path: process.env.KIT, contentType: 'text/javascript' })); await p.reload(); await wait('window.__ok'); } await p.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const m of (process.env.M || 'forest,city,snow').split(',')) { await ev(`(async()=>{const k=__ml.kit;k.opt.pile=false;await k.go('${m}');k.step(20);return 1})()`); await ev("window.__raf=window.__raf||window.requestAnimationFrame;window.requestAnimationFrame=()=>0"); log(m, await ev("(()=>{const k=__ml.kit,g=document.getElementById('gl').getContext('webgl2'),b=new Uint8Array(4),L=[];for(let i=0;i<14;i++){const t=performance.now();k.step(1);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,b);L.push(performance.now()-t)}return L.sort((a,b)=>a-b)[7].toFixed(0)+' ms'})()")); }
+};
