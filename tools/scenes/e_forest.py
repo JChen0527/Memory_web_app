@@ -32,4 +32,4 @@ MU=flat('cap',(.46,.16,.05),.35); MS=flat('mst',(.78,.70,.58),.5)
 for cx,cy in((-1.75,1.35),(1.62,1.9),(-2.5,.1)):
     for i in range(6): x=cx+R.gauss(0,.13);y=cy+R.gauss(0,.13);q=R.uniform(.5,1.2); lathe([(.018,0),(.014,.09),(.012,.12)],MS,16,(x,y,gz(x,y)),(0,0,0),q); lathe([(.012,.105),(.055,.10),(.060,.112),(.045,.140),(.0,.155)],MU,24,(x,y,gz(x,y)),(0,0,0),q)
 L=sun((-.50,-.62,-.60),40.,.012,(1.,.74,.44)); world((.30,.42,.52),(.75,.80,.70),.7); f=fog((-14,14,-5.3,36,-1,14.5),.017,(1,.93,.80),.72)
-bake_env('forest',w,h,spp,L,.6,gz,[[t[0],t[1],t[2]*1.45] for t in T[:5]]+sol[:6],fogobj=f,modes=sys.argv[4],ex=.0,fstop=5.6)
+bake_env('forest',w,h,spp,L,.6,gz,[[t[0],t[1],t[2]*1.45] for t in T[:5]]+sol[:6],fogobj=f,modes=sys.argv[4],ex=.0,fstop=2.2)

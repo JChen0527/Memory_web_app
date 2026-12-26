@@ -30,4 +30,4 @@ for i,(x,y) in enumerate(P):
     tube([(x,y,gz(x,y)-.2),(x+.03,y,gz(x,y)+1.05)],.085,WD)
     if i: a,b=P[i-1],P[i]; [tube([(a[0]-.1,a[1],gz(*a)+z),(b[0]+.1,b[1],gz(*b)+z+.05)],.05,WD) for z in(.42,.82)]
 L=sun((-.46,-.66,-.52),23.,.010,(1.,.76,.46)); world((.26,.42,.72),(.90,.84,.74),1.); f=fog((-14,14,-5.3,36,-1,14.5),.014,(1,.90,.74),.74)
-bake_env('snow',w,h,spp,L,.42,gz,[[t[0],t[1],t[2]*1.4] for t in T[:5]]+sol[:5],fogobj=f,modes=sys.argv[4],ex=-.1,fstop=5.6)
+bake_env('snow',w,h,spp,L,.42,gz,[[t[0],t[1],t[2]*1.4] for t in T[:5]]+sol[:5],fogobj=f,modes=sys.argv[4],ex=-.1,fstop=2.4)
