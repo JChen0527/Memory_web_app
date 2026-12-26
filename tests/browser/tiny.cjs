@@ -1,0 +1,8 @@
+module.exports = async ({ p, log, ev, wait }) => { // 小動作：燈籠、招牌、抽風扇、落葉、飄雪。用真的點擊。M=場景 H=時間 KIT=另一份核心
+  if (process.env.KIT) await p.route('**/moliang-kit.js', r => r.fulfill({ path: process.env.KIT, contentType: 'text/javascript' })); await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.reload(); await wait('window.__ok');
+  const m = process.env.M || 'city', h = +(process.env.H || 10), fs = require('fs'); await ev(`(async()=>{const k=__ml.kit,w=await import('/js/world.js');k.opt.pile=false;await k.go('${m}');k.light(w.lightAt(${h}));k.step(60);return 1})()`); await ev("window.requestAnimationFrame=()=>0"); await p.waitForTimeout(300);
+  const shot = async n => { const u = await ev("(()=>{const c=document.getElementById('gl'),f=document.createElement('canvas');f.width=c.width;f.height=c.height;__ml.kit.step(1);f.getContext('2d').drawImage(c,0,0);return f.toDataURL('image/jpeg',.92)})()"); fs.writeFileSync(__dirname + `/out/tiny_${m}_${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')); };
+  const V = p.viewportSize(), tap = async (x, y) => { await p.mouse.click(V.width * x, V.height * y); return ev("JSON.stringify(window.__poke||null)"); }; await ev("(()=>{const o=__ml.kit.opt.on;__ml.kit.opt.on=(k,v)=>{if(k==='poke')window.__poke=v;return o&&o(k,v)};return 1})()");
+  await shot(0); const pts = m === 'city' ? [[.40, .215], [.485, .285]] : [[.3, .2]]; let i = 1; for (const q of pts) { log(m, h, 'tap', q.join(','), await tap(...q)); await ev(`__ml.kit.step(${m === 'city' ? 22 : m === 'snow' ? 50 : 150},1/30)`); await shot(i++); }
+  const t0 = await ev("(()=>{const k=__ml.kit,t=performance.now();for(let i=0;i<20;i++)k.step(1);return((performance.now()-t)/20).toFixed(1)})()"); log(m, 'ms per frame', t0);
+};

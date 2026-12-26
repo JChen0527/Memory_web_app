@@ -32,6 +32,13 @@ def apply(s):
     rep(" float low=smoothstep(1.3,.0,gp.z),veg",""" if(wat>.01){float cr_=clamp(1.+(wn.y+wn.x*.5)*2.4,.55,1.6);A*=mix(1.,cr_,wat);B*=mix(1.,cr_,wat);vec3 hv=normalize(L-rd);vec2 nn=hv.xy/max(hv.z,.05);vec2 b=wp*vec2(6.,9.)+vec2(T*.5,-T*1.1);vec2 fi=vec2(vn(b)-.5,vn(b+19.)-.5);vec2 dn=nn-(wn*1.5+fi*mix(.34,.5,smoothstep(8.,40.,ze)));float glt=exp(-dot(dn,dn)*70.)*(.35+.65*smoothstep(.35,.8,vn(b*1.7+T)));float up=smoothstep(.02,.2,L.z);A+=sc*vec3(1.,.90,.72)*glt*up*wat*mix(3.2,9.,smoothstep(.45,.12,max(sc.r,sc.b)))*mix(.5,1.,snow<.5?1.:0.);}
  if(wash>0.||wn.x>0.&&wat<=.01){A*=mix(vec3(1.),vec3(.62,.80,.82),wash*.75);B*=mix(1.,.62,wash*.75);A+=(A+.03)*wn.x*.9;B+=B*wn.x*.5;}
  float low=smoothstep(1.3,.0,gp.z),veg""")
+    # sea and sky seen from inside the cave go dark at night too
+    rep("step(max(bx.y,-bx.x)+.55,abs(gp.x))))),B=","max(step(max(bx.y,-bx.x)+.55,abs(gp.x)),aq.w>0.?max(wat,step(59.,ze))*.86:0.)))),B=")
+    rep("float bm=beam(gp);vec3 c;","B*=1.-dusk*(aq.w>0.?max(wat,step(59.,ze))*.68:0.);float bm=beam(gp);vec3 c;")
+    # balls stop on the beach, in front of the rocks in the surf
+    rep(":[-1.75,1.75,-2.6,5.2],rr=",":[-1.75,1.75,-2.6,{reef:4.1,dune:4.6}[st.mode]||5.2],rr=")
+    rep(":[-2.5,4.6];",":[-2.5,st.mode==='reef'?4.1:4.6];")
+    rep("&&ct<.34*b.r/.55)","&&ct<(SANDY[st.mode]?.13:.34)*b.r/.55)")
     # stars over the open scenes, only when it is dark
     rep(" if(wash>0.||wn.x>0.&&wat<=.01){"," if(star>0.&&ze>59.&&rd.z>.01){float dk=smoothstep(.40,.14,max(sc.r,sc.g))*star;if(dk>.01){vec2 sp=vec2(atan(rd.x,rd.y)*46.,rd.z*52.),id=floor(sp),fr_=fract(sp)-.5;float h_=h1(id),sz=mix(.05,.16,pow(h1(id+7.),6.));vec2 of=(vec2(h1(id+3.),h1(id+5.))-.5)*.7;float st_=step(.72,h_)*smoothstep(sz,sz*.2,length(fr_-of))*(.55+.45*sin(T*(1.+h_*2.)+h_*50.));A+=vec3(.80,.88,1.)*st_*dk*(.25+1.1*h1(id+11.))*smoothstep(.01,.14,rd.z);}}\n if(wash>0.||wn.x>0.&&wat<=.01){")
     rep("pick:sel,pa:PA,ly:LY,soft:K.soft,wet:K.wet,","pick:sel,pa:PA,ly:LY,sandy:K.sandy||0,star:K.star||0,soft:K.soft,wet:K.wet,")
