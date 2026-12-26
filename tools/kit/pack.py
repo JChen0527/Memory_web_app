@@ -1,7 +1,7 @@
 import sys; from PIL import Image; import os,json
 os.makedirs('a',exist_ok=True)
 import numpy as np,OpenEXR,shutil; from scipy import ndimage as nd
-ALL=('forest','city','snow','room','hollow','shop','cabin','gray')
+ALL=('forest','city','snow','room','hollow','shop','cabin','gray','reef','dune','alp','grotto','alcove','glass')
 lin=lambda x: np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4); enc=lambda x: np.where(x<=.0031308,12.92*x,1.055*np.clip(x,1e-9,None)**(1/2.4)-.055)
 rd=lambda e,k: lin(np.asarray(Image.open(f'../env/{e}_{k}.png').convert('RGB')).astype('f')/255)
 def indirect(e): # light that has already bounced (and hangs in fog), without the old shadows: this layer stays while the sun moves
@@ -20,7 +20,7 @@ for e in only:
     for k in(f'{e}_sun.webp',f'{e}_map.png'):
         if os.path.exists('a/'+k): os.remove('a/'+k)
 Image.open('../f_photo.png').convert('RGB').save('a/photo.webp',quality=88)
-for e in('forest','city','snow'):
+for e in('forest','city','snow','reef','dune','alp'):
     if os.path.exists(f'../env/{e}_panoin.png'): Image.open(f'../env/{e}_panoin.png').convert('RGB').save(f'a/{e}_panoin.webp',quality=90,method=5)
-envs={e:json.load(open(f'../env/{e}_env.json')) for e in('forest','city','snow','room','hollow','shop','cabin','gray') if os.path.exists(f'../env/{e}_env.json')}
+envs={e:json.load(open(f'../env/{e}_env.json')) for e in ALL if os.path.exists(f'../env/{e}_env.json')}
 open('envs.js','w').write('window.MoliangEnvs='+json.dumps(envs,separators=(',',':'))+';')

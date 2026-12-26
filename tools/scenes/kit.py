@@ -229,7 +229,7 @@ def fill(loc,look,size,watt,col=(1,1,1)): # soft light that only belongs to the 
     l=D.lights.new('fill','AREA'); l.shape='RECTANGLE'; l.size,l.size_y=size; l.energy=watt; l.color=col; o=obj('fill',l,loc); o.rotation_euler=(Vector(look)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); o.visible_camera=False; o.visible_glossy=False; FILL.append(o); return o
 def clearglass(name,tint=(.96,.98,.96)): # lets light straight through, keeps the reflections
     k=N(name); f=k.n('ShaderNodeFresnel'); f.inputs[0].default_value=1.45; t=k.n('ShaderNodeBsdfTransparent'); t.inputs[0].default_value=(*tint,1); g=k.n('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value=.03; x=k.n('ShaderNodeMixShader'); k.set(x.inputs[0],f.outputs[0]); k.t.links.new(t.outputs[0],x.inputs[1]); k.t.links.new(g.outputs[0],x.inputs[2]); return k.surf(x)
-SOFT={'s','w','p','snow','v','lf','ground','b','tw','mo','fe','fl','mp','fog','l_','leaf','grass','snowf'}
+SOFT={'iv','dcast','s','w','p','snow','v','lf','ground','b','tw','mo','fe','fl','mp','fog','l_','leaf','grass','snowf'}
 def sdf(tag,fogobj,skip=()): # distance from any point to the nearest hard thing, so balls can not pass through walls, trunks or shelves
     import zlib,collections; from mathutils.bvhtree import BVHTree; from scipy import ndimage as nd
     dg=bpy.context.evaluated_depsgraph_get(); V=[];F=[];n=0; cnt=collections.Counter(); X0,Y0,Z0,C=-3.2,-3.2,-.4,.1; nx,ny,nz=65,91,46
@@ -252,7 +252,7 @@ def sdf(tag,fogobj,skip=()): # distance from any point to the nearest hard thing
     lab,_=nd.label(D_>.065); c=lab[int((1.4-Z0)/C),int((.2-Y0)/C),int((0-X0)/C)]; free=lab==c; near=nd.binary_dilation(free,np.ones((3,3,3))) # what the middle of the room can not reach is inside of something
     ins=nd.distance_transform_edt(~free)*C; S=np.where(free,D_,np.where(near&(D_<.065),0,-ins)); q=np.clip(np.round((S+.5)/1.8*255),0,255).astype('uint8'); q[1:]=q[1:]-q[:-1]
     b=zlib.compress(q.tobytes(),9); open(out_dir()+tag+'_sdf.bin','wb').write(b); print('RENDER sdf',tag,'tris',sum(map(len,F)),'solid %.2f'%(1-free.mean()),len(b)//1024,'KB',flush=True)
-NOCAST={'v','lf','mo','ground','fl','mp','snow','snowy','fog'}
+NOCAST={'peak','v','lf','mo','ground','fl','mp','snow','snowy','fog'}
 def casters(tag,fogobj): # what throws shadows: big things welded together and thinned out, repeated leaves kept once with a list of places
     import zlib,struct,collections; dg=bpy.context.evaluated_depsgraph_get(); W=[];WF=[];n=0; I=collections.defaultdict(list); M={}; seen=collections.Counter(o.data.name for o in bpy.context.scene.objects if o.type=='MESH' and o.data)
     CC=np.array([0,3.,1.5])
@@ -306,10 +306,10 @@ def live(tag,w,h,spp,L,ex,fogobj): # surface colour, surface direction, and the 
     e=json.load(open(out_dir()+tag+'_env.json')); e['E']=[round(L.data.energy*c*2**ex/math.pi,4) for c in L.data.color]; e['fog']=round(float(dn) if fogobj else .004,4); json.dump(e,open(out_dir()+tag+'_env.json','w')); os_rm(p); print('RENDER live',tag,e['E'],flush=True); cy.max_bounces,cy.samples,im.file_format=o
 def os_rm(p):
     import os; os.remove(p)
-def out_dir(): return '/home/user/render/env/'
+def out_dir(): return '/home/user/render/'+('pv/' if __import__('os').environ.get('PVD') else 'env/')
 def bake_env(tag,w,h,spp,L,amb,gz,solids,cam=((0,-6.3,2.7),(0,0,1.25)),fogobj=None,modes='sun,amb,pano,depth,map',ex=0,fstop=None,extra=None):
     import json,time,OpenEXR
-    s=bpy.context.scene; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.cycles.sample_clamp_indirect=4; bg=s.world.node_tree.nodes['Background']; c=camera(*cam,math.radians(35)) if not fstop else camera(*cam,math.radians(35),fstop,6.6); mo=modes.split(','); out=f'/home/user/render/env/{tag}_'
+    s=bpy.context.scene; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.cycles.sample_clamp_indirect=4; bg=s.world.node_tree.nodes['Background']; c=camera(*cam,math.radians(35)) if not fstop else camera(*cam,math.radians(35),fstop,6.6); mo=modes.split(','); out=out_dir()+tag+'_'
     d=Vector((0,0,-1)); d.rotate(L.rotation_euler); sd=-d
     if 'sdf' in mo: sdf(tag,fogobj)
     if 'cast' in mo: casters(tag,fogobj)

@@ -1,6 +1,6 @@
 # 摸亮 Moliang
 
-把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在樹林、台灣老家的巷子或雪地裡。球會慢慢長青苔、生鏽、結冰。用手指把它摸亮，再走進球裡看。
+把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在樹林、台灣老家的巷子、雪地、海邊、沙漠或草原上。球會慢慢長青苔、生鏽、結冰。用手指把它摸亮，再走進球裡看。
 
 網址：https://jchen0527.github.io/Memory_web_app/
 
@@ -14,7 +14,7 @@
 - **球裡面**：文字、照片、影片、聲音各是一張卡片，點開、再點翻面，背面有卡背。沒清掉的比例會被雜訊蓋住。
 - **第一次打開**：先取名字，從一顆空的球開始。沒有帳號，名字只存在這台裝置，分享時當作署名。
 - **設定**：你的名字、音量（環境聲與音效分開）、備份與還原、定位重設（球回中央，並把目前拿手機的角度當水平）、動作感應的授權與開關。
-- **場景**：球滾過會壓開草、在雪地留下痕跡。背景本身不回應觸控。
+- **場景**：球滾過會壓開草，在雪地和沙地留下痕跡；海面會動，日光和月光會在水上閃。背景本身不回應觸控。
 - **所有回憶**：所有的球堆在老公寓裡，可以搖、抓、丟、拿出來。
 - **分享回憶**：對方收到的就是它當下的樣子（天數、材質、清到哪裡）。只送名牌和文字，照片、影片與聲音不會離開這台裝置。
 
@@ -47,6 +47,7 @@ npm run deploy     # 部署到 Cloudflare
 ## 聲音出處
 
 - `assets/forest.m4a`：[Moodist](https://github.com/remvze/moodist) 的 `jungle`（該專案標示為 Pixabay Content License 或 CC0），加上 ESC-50 收錄的 CC0 錄音。
+- `assets/reef.m4a`、`dune.m4a`、`alp.m4a`：Moodist 的 `waves`、`seagulls`、`wind`、`howling-wind`、`crickets`、`birds`、`wind-in-trees`、`beehive`（同上），做法在 `tools/sound/mix2.py`。
 - `assets/city.m4a`：Moodist 的 `crowd`（同上），加上 ESC-50 收錄的 CC0 錄音。
 - [ESC-50](https://github.com/karolpiczak/ESC-50) 只用了標為 CC0 的片段，原作者在 Freesound：
   [maphill](https://www.freesound.org/people/maphill/sounds/187201/)、[signorvaso](https://www.freesound.org/people/signorvaso/sounds/171281/)、[felix.blume](https://www.freesound.org/people/felix.blume/sounds/187549/)、[Bansemer](https://www.freesound.org/people/Bansemer/sounds/117293/)、[Everard](https://www.freesound.org/people/Everard/sounds/17808/)、[sagetyrtle](https://www.freesound.org/people/sagetyrtle/sounds/145774/)、[urupin](https://www.freesound.org/people/urupin/sounds/122616/)、[keweldog](https://www.freesound.org/people/keweldog/sounds/181132/)、[dwareing](https://www.freesound.org/people/dwareing/sounds/187769/)、[keweldog](https://www.freesound.org/people/keweldog/sounds/223127/)、[toiletrolltube](https://www.freesound.org/people/toiletrolltube/sounds/179496/)、[RutgerMuller](https://www.freesound.org/people/RutgerMuller/sounds/155858/)、[sagetyrtle](https://www.freesound.org/people/sagetyrtle/sounds/33658/)、[sagetyrtle](https://www.freesound.org/people/sagetyrtle/sounds/36164/)、[BranRainey](https://www.freesound.org/people/BranRainey/sounds/69165/)、[blaukreuz](https://www.freesound.org/people/blaukreuz/sounds/243726/)、[lmbubec](https://www.freesound.org/people/lmbubec/sounds/119455/)。
