@@ -290,12 +290,17 @@ def casters(tag,fogobj): # what throws shadows: big things welded together and t
     z=zlib.compress(b,9); open(out_dir()+tag+'_cast.bin','wb').write(z); print('RENDER cast',tag,[(nm,len(f),len(i)) for v,f,i,nm in parts],'drawn',drawn,len(z)//1024,'KB',{k:c for k,c in seen.items() if k.startswith('glass')},flush=True)
 def live(tag,w,h,spp,L,ex,fogobj): # surface colour, surface direction, and the sunlight that already bounced: the rest is lit live
     import OpenEXR,json; from PIL import Image; s=bpy.context.scene; bg=s.world.node_tree.nodes['Background']; cy=s.cycles; vl=bpy.context.view_layer
+    import layers; mist=[o_ for o_ in s.objects if o_.name.split('.')[0]=='fog' and o_.data and len(o_.data.polygons)==1]
+    for o_ in s.objects: o_.pass_index=1 if layers.of(o_)=='plants' else 0
+    vl.use_pass_object_index=True
     for a in('use_pass_diffuse_color','use_pass_transmission_color','use_pass_normal'): setattr(vl,a,True)
     if fogobj: fogobj.hide_render=True
     [setattr(q,'hide_render',True) for q in FILL]; L.hide_render=False; bg.inputs[1].default_value=0; o=(cy.max_bounces,cy.samples,s.render.image_settings.file_format); cy.max_bounces=0; cy.samples=spp; s.view_settings.exposure=0
     im=s.render.image_settings; im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; s.render.resolution_x=w; s.render.resolution_y=h; p=out_dir()+tag+'_live.exr'; render(p); im.file_format='PNG'; im.color_depth='8'
     ch=OpenEXR.File(p,separate_channels=True).channels(); g=lambda n,c='RGB': np.stack([next(v.pixels for k,v in ch.items() if k.endswith(n+'.'+x)) for x in c],-1).astype('f'); enc=lambda x: np.where(x<=.0031308,12.92*x,1.055*np.clip(x,1e-9,None)**(1/2.4)-.055); lin=lambda x: np.where(x<=.04045,x/12.92,((x+.055)/1.055)**2.4); sv=lambda a,n: Image.fromarray((np.clip(a,0,1)*255+.5).astype('uint8')).save(out_dir()+tag+'_'+n+'.png')
-    alb=g('DiffCol')+g('TransCol'); nor=g('Normal','XYZ'); d=np.clip(g('Combined'),0,None)*2**ex; sv(enc(np.clip(alb,0,1)),'alb'); sv(nor*.5+.5,'nrm')
+    alb=g('DiffCol')+g('TransCol'); nor=g('Normal','XYZ');
+    ix=g('IndexOB','X')[...,:1]; gn=nor*.40+np.array([0,0,.75],'f'); gn/=np.linalg.norm(gn,axis=-1,keepdims=True)+1e-6; nor=np.where((ix>.5)&(np.abs(nor).sum(-1,keepdims=True)>.1),gn,nor) # blades and petals: lit like the meadow they stand in, not one by one
+    d=np.clip(g('Combined'),0,None)*2**ex; sv(enc(np.clip(alb,0,1)),'alb'); sv(nor*.5+.5,'nrm')
     B=lin(np.asarray(Image.open(out_dir()+tag+'_sun.png').convert('RGB')).astype('f')/255)*4; print(B.shape,d.shape)
     if B.shape==d.shape:
         dz=OpenEXR.File(out_dir()+tag+'_z.exr').channels(); T=1.
@@ -303,6 +308,8 @@ def live(tag,w,h,spp,L,ex,fogobj): # surface colour, surface direction, and the 
             zz=(dz.get('RGB') or dz.get('RGBA')).pixels[:,:,0] if('RGB' in dz or 'RGBA' in dz) else dz['R'].pixels; dn=fogobj.data.materials[0].node_tree.nodes; dn=next(x for x in dn if x.type=='VOLUME_SCATTER').inputs['Density'].default_value; T=np.exp(-np.where(zz<=0,60,zz)*dn)[...,None]
         from scipy import ndimage as nd
         r=np.clip(B-d*T,0,None); r=np.stack([nd.gaussian_filter(nd.median_filter(r[...,i],5),2.2) for i in range(3)],-1); sv(enc(r/4),'ind'); sv(enc(d/4),'dir')
+    if mist: # cloud made of see-through slices: note where it is, so its light can be kept as baked
+        mt=mist[0].data.materials[0].node_tree; x_=next(x for x in mt.nodes if x.type=='MIX_SHADER'); e_=mt.nodes.new('ShaderNodeEmission'); mt.links.new(e_.outputs[0],x_.inputs[2]); L.hide_render=True; im.file_format='PNG'; sv_=s.view_settings.view_transform; s.view_settings.view_transform='Raw'; render(out_dir()+tag+'_mist.png'); s.view_settings.view_transform=sv_; L.hide_render=False
     e=json.load(open(out_dir()+tag+'_env.json')); e['E']=[round(L.data.energy*c*2**ex/math.pi,4) for c in L.data.color]; e['fog']=round(float(dn) if fogobj else .004,4); json.dump(e,open(out_dir()+tag+'_env.json','w')); os_rm(p); print('RENDER live',tag,e['E'],flush=True); cy.max_bounces,cy.samples,im.file_format=o
 def os_rm(p):
     import os; os.remove(p)
