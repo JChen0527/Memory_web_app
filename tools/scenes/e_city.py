@@ -130,4 +130,4 @@ for i,c in enumerate(((.62,.60,.54),(.12,.22,.36),(.55,.20,.16),(.62,.60,.54),(.
         for b in range(10): q=a*11+b; f.append((q,q+1,q+12,q+11))
     obj('cl',mesh('cl',v,f,leafmat('cl%d'%i,c,c,.4),True))
 L=sun((.60,-.20,-.62),21.,.012,(1.,.83,.58)); world((.30,.50,.85),(.85,.90,.92),1.); f=fog((-7,4,-5.3,18,-1,9),.008,(1,.95,.86),.5)
-bake_env('city',w,h,spp,L,1.,gz,sol,fogobj=f,modes=sys.argv[4],ex=.15,fstop=2.6)
+bake_env('city',w,h,spp,L,1.,gz,sol,fogobj=f,modes=sys.argv[4],ex=.15,fstop=6.3)

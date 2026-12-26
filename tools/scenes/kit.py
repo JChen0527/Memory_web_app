@@ -309,6 +309,7 @@ def os_rm(p):
 def out_dir(): return '/home/user/render/'+('pv/' if __import__('os').environ.get('PVD') else 'env/')
 def bake_env(tag,w,h,spp,L,amb,gz,solids,cam=((0,-6.3,2.7),(0,0,1.25)),fogobj=None,modes='sun,amb,pano,depth,map',ex=0,fstop=None,extra=None):
     import json,time,OpenEXR
+    import layers; layers.sort(tag)
     s=bpy.context.scene; s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.cycles.sample_clamp_indirect=4; bg=s.world.node_tree.nodes['Background']; c=camera(*cam,math.radians(35)) if not fstop else camera(*cam,math.radians(35),fstop,6.6); mo=modes.split(','); out=out_dir()+tag+'_'
     d=Vector((0,0,-1)); d.rotate(L.rotation_euler); sd=-d
     if 'sdf' in mo: sdf(tag,fogobj)
