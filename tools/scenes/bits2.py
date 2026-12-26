@@ -17,14 +17,15 @@ def strata(c1,c2,c3,sz=2.2,wetz=None): # layered rock
     col=k.ramp(k.math('ADD',k.math('MULTIPLY',ln,.75),k.math('MULTIPLY',b,.25)),[(.33,c1),(.50,c2),(.68,c3)])
     if wetz is not None: col=k.mix(k.ramp(k.math('ADD',k.math('SUBTRACT',sp.outputs[2],wetz),k.math('MULTIPLY',a,.5)),[(.25,.85),(.62,0)]),col,(.030,.036,.026))
     return k.surf(k.bsdf(Base_Color=col,Roughness=.92,Normal=k.bump(k.math('ADD',k.math('MULTIPLY',ln,.9),k.math('MULTIPLY',b,.55)),1.,.07)))
+WOB=5.5 # how far a line of surf wanders
 def watermat(deep,shal,foam=None,rough=.06,bs=3.):
     k=N('water'); g=k.n('ShaderNodeNewGeometry'); k.co=g.outputs['Position']; m=k.n('ShaderNodeMapping'); k.set(m.inputs[0],k.co); m.inputs['Scale'].default_value=(.55,1.2,1); a=k.noise(bs*.35,6,.6,.4,m.outputs[0]); b=k.noise(bs,6,.6,.5,m.outputs[0]); sp=k.n('ShaderNodeSeparateXYZ'); k.set(sp.inputs[0],k.co)
-    y=k.math('ADD',sp.outputs[1],k.math('MULTIPLY',k.math('SUBTRACT',a,.5),4.)); col=k.mix(k.ramp(k.math('MULTIPLY',k.math('SUBTRACT',y,5.),.045),[(.0,0),(.34,.7),(.9,1)]),shal,deep); ro=rough
+    y=k.math('ADD',k.math('ADD',sp.outputs[1],k.math('MULTIPLY',k.math('SUBTRACT',k.noise(.22,4,.55),.5),WOB)),k.math('MULTIPLY',k.math('SUBTRACT',a,.5),4.)); col=k.mix(k.ramp(k.math('MULTIPLY',k.math('SUBTRACT',y,5.),.045),[(.0,0),(.34,.7),(.9,1)]),shal,deep); ro=rough
     if foam: 
         fo=0.
         for y0,wd,st in foam:
             d=k.math('ABSOLUTE',k.math('SUBTRACT',y,y0)); f_=k.math('MULTIPLY',k.ramp(k.math('DIVIDE',d,wd),[(.0,1),(1.,0)]),st); fo=k.math('MAXIMUM',f_,fo)
-        fo=k.ramp(k.math('ADD',k.math('MULTIPLY',fo,.75),k.math('MULTIPLY',k.noise(5.5,9,.75,1.2),.62)),[(.60,0),(.78,.92)]); col=k.mix(fo,col,(.86,.90,.90)); ro=k.math('ADD',rough,k.math('MULTIPLY',fo,.8))
+        fo=k.ramp(k.math('ADD',k.math('MULTIPLY',fo,.75),k.math('ADD',k.math('MULTIPLY',k.noise(5.5,9,.75,1.2),.62),k.math('MULTIPLY',k.math('SUBTRACT',k.noise(.45,4,.6),.5),.9))),[(.60,0),(.80,.92)]); col=k.mix(fo,col,(.86,.90,.90)); ro=k.math('ADD',rough,k.math('MULTIPLY',fo,.8))
     return k.surf(k.bsdf(Base_Color=col,Roughness=ro,IOR=1.33,Normal=k.bump(k.math('ADD',a,k.math('MULTIPLY',b,.45)),.35,.16)))
 def rockform(q,mat,sub=5,amp=.5,flat=1.,step=0.): # sharper than a pebble: ledges and cuts
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub,radius=1); o=bpy.context.object

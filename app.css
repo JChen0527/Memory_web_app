@@ -84,7 +84,7 @@ body:has(#dLogin[open]) #load.off{display:none}
 
 /* 所有回憶：整塊換成米色，和單顆球的墨綠一眼分開；首頁的入口也是同一個米色 */
 #bShelf{background:var(--paper);color:var(--bark);font-weight:700}
-#card{background:var(--paper);color:var(--bark)}#card :is(.tabs button,#cMore){color:var(--bark)}#card #cState{color:#5c5140}#card #cMore{background:rgba(42,32,20,.1)}#card :is(#cOpen,#bClose){background:var(--pine);color:var(--ink);font-weight:700}#card :is(#bNew,#bGet){background:rgba(42,32,20,.09)}
+#card{background:var(--paper);color:var(--bark)}#card :is(.tabs button,#cMore){color:var(--bark)}#card #cState{color:#5c5140}#card #cMore{background:rgba(42,32,20,.1)}#card #cOpen{background:var(--pine);color:var(--ink);font-weight:700}#card :is(#bNew,#bGet){background:rgba(42,32,20,.09)}
 #card #places button{background:rgba(42,32,20,.09);color:var(--bark)}#card #places button[aria-pressed=true]{background:var(--pine);color:var(--ink)}#card #cDel{color:#9a2c18;background:rgba(178,60,38,.12)}#card #cDel[data-sure]{background:#b23c26;color:#fff}
 
 /* 共享記憶 */
