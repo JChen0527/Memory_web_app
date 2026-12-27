@@ -13,6 +13,7 @@ function check(o) { // 只留下認得的欄位
   const content = { name: str(c.name, 8), text: str(c.text, 100), from: str(c.from, 20), date: c.date === '' || /^\d{4}-\d\d-\d\d$/.test(c.date) ? c.date : bad(), made: fin(c.made, 0, 9e15) ? Math.min(c.made, now) : bad(), gift: c.gift ? 1 : 0 }; if (!content.name.trim()) bad();
   if (s.mask != null && !(typeof s.mask === 'string' && s.mask.length === 43691 && /^[\w-]+$/.test(s.mask))) bad();
   const state = { hist: s.hist.map(h => h && ENVS.includes(h.env) && fin(h.days, 0, 30) ? { env: h.env, days: h.days } : bad()), mask: s.mask ?? null, last: fin(s.last, 0, 9e15) ? Math.min(s.last, now) : bad(), polish: fin(s.polish, 0, 1e6) ? Math.floor(s.polish) : bad(), sent: Array.isArray(s.sent) && s.sent.length <= 50 && s.sent.every(x => fin(x, 0, 9e15)) ? s.sent : bad(), q: s.q == null ? null : Array.isArray(s.q) && s.q.length === 4 && s.q.every(x => fin(x, -1.01, 1.01)) ? s.q : bad() };
+  if (s.star != null) state.star = s.star ? 1 : 0;
   return { content, state };
 }
 // 管理員名單只放在 Cloudflare 的 ADMIN_IDS（玩家編號，用逗號分開），前端改不了
@@ -31,7 +32,7 @@ export async function open(env, user) {
     async rename(o) { const n = str(o.name, 12).trim(); if (!n) throw new Fail(400, 'bad_name'); await D.prepare('UPDATE users SET name = ? WHERE id = ?').bind(await b.seal(n, 'name'), uid).run(); },
     async balls(since) { const r = (await D.prepare('SELECT * FROM balls WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 50').bind(uid, since).all()).results, m = await files(); return { balls: await Promise.all(r.map(x => show(x, m))), more: r.length === 50, now: Date.now() }; },
     async put(id, o) {
-      ballId(id); if (!Number.isInteger(o.rev) || o.rev < 0) bad(); const d = check(o), now = Date.now(); let old = null; if (o.rev > 0) { const x = await one(id); if (x && !x.deleted) { old = await b.open(x.state, 's:' + id); if (!isAdmin(env, uid)) noSkip(d, old, now); } } const c = await b.seal(d.content, 'c:' + id), s = await b.seal(d.state, 's:' + id);
+      ballId(id); if (!Number.isInteger(o.rev) || o.rev < 0) bad(); const d = check(o), now = Date.now(); let old = null; if (o.rev > 0) { const x = await one(id); if (x && !x.deleted) { old = await b.open(x.state, 's:' + id); if (!isAdmin(env, uid)) noSkip(d, old, now); if (d.state.star == null && old.star != null) d.state.star = old.star; } } /* 舊版網頁不認得星號，不能讓它蓋掉 */ const c = await b.seal(d.content, 'c:' + id), s = await b.seal(d.state, 's:' + id);
       const q = o.rev === 0 ? D.prepare('INSERT INTO balls SELECT ?1, ?2, 1, (SELECT seq FROM users WHERE id = ?1), 1, ?3, ?4, 0, ?5 WHERE (SELECT COUNT(*) FROM balls WHERE user_id = ?1 AND deleted = 0) < ?6 AND NOT EXISTS (SELECT 1 FROM balls WHERE user_id = ?1 AND id = ?2)').bind(uid, id, c, s, now, LIMIT.balls)
         : D.prepare('UPDATE balls SET rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), content = ?3, state = ?4, updated = ?5 WHERE user_id = ?1 AND id = ?2 AND rev = ?6 AND deleted = 0').bind(uid, id, c, s, now, o.rev);
       const r = await D.batch([bump, q]); if (r[1].meta.changes === 1) { const did = deed(id, d, old, now); return { rev: o.rev + 1, now, ...did && { unlock: await earn(D, uid, did, now, isAdmin(env, uid)) } }; }
