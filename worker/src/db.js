@@ -3,7 +3,7 @@ import { box, random, rewrap } from './crypto.js';
 import { Fail } from './http.js';
 import { sniff, strip } from './media.js';
 import { draw } from './foil.js';
-import { deed, earn, progress, RULES } from './unlock.js';
+import { deed, earn, first, FIRSTS, progress, RULES } from './unlock.js';
 export const LIMIT = { balls: 200, file: 20 * 1048576, user: 100 * 1048576, site: 9 * 1073741824 };
 const ID = /^[\w-]{3,40}$/, ENVS = ['forest', ...Object.keys(RULES)], fin = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
 const bad = () => { throw new Fail(400, 'bad_ball'); }, str = (v, n) => typeof v === 'string' && v.length <= n ? v : bad();
@@ -29,6 +29,7 @@ export async function open(env, user) {
     await D.batch([...rows.map(r => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(r.r2, r.size)), ...rows.map(r => D.prepare('DELETE FROM media WHERE id = ? AND user_id = ?').bind(r.id, uid)), D.prepare('UPDATE users SET bytes = MAX(0, bytes - ?) WHERE id = ?').bind(n, uid)]); await sweep(env, rows.map(r => r.r2)); };
   return {
     async me() { const p = (await D.prepare('SELECT provider FROM identities WHERE user_id = ?').bind(uid).all()).results.map(x => x.provider), n = await D.prepare('SELECT COUNT(*) n FROM balls WHERE user_id = ? AND deleted = 0').bind(uid).first('n'); return { id: uid, admin: isAdmin(env, uid), name: user.name ? await b.open(user.name, 'name') : '', providers: p, balls: n, bytes: user.bytes, unlock: await progress(D, uid, isAdmin(env, uid)), limit: { balls: LIMIT.balls, bytes: LIMIT.user, file: LIMIT.file }, now: Date.now() }; },
+    async first(o) { const ks = Array.isArray(o.k) ? [...new Set(o.k)] : []; if (ks.length > FIRSTS.length || ks.some(k => !FIRSTS.includes(k))) throw new Fail(400, 'bad_first'); return { unlock: await first(D, uid, ks, Date.now(), isAdmin(env, uid)) }; },
     async rename(o) { const n = str(o.name, 12).trim(); if (!n) throw new Fail(400, 'bad_name'); await D.prepare('UPDATE users SET name = ? WHERE id = ?').bind(await b.seal(n, 'name'), uid).run(); },
     async balls(since) { const r = (await D.prepare('SELECT * FROM balls WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT 50').bind(uid, since).all()).results, m = await files(); return { balls: await Promise.all(r.map(x => show(x, m))), more: r.length === 50, now: Date.now() }; },
     async put(id, o) {

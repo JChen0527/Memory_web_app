@@ -8,7 +8,10 @@ OUT=sys.argv[1]; ONLY=sys.argv[2:]
 BRASS=(.86,.55,.20); CREAM=(.98,.90,.72)
 # id: 珠子顏色, 圖案。放回憶的日子：芽一直長大；擦亮：月牙越來越圓；閃卡：一張、一疊
 MEDALS={'city':((.10,.34,.13),('plant',1)),'reef':((.04,.30,.33),('plant',2)),'alp':((.50,.20,.05),('plant',3)),
- 'snow':((.10,.20,.42),('shine',1)),'dune':((.55,.31,.05),('shine',2)),'foil1':((.42,.09,.13),('cards',1)),'foils':((.27,.10,.38),('cards',3))}
+ 'snow':((.10,.20,.42),('shine',1)),'dune':((.55,.31,.05),('shine',2)),'foil1':((.42,.09,.13),('cards',1)),'foils':((.27,.10,.38),('cards',3)),
+ # 新手成就：第一次做到
+ 'first_memory':((.44,.16,.07),('letter',1)),'first_enter':((.07,.17,.38),('door',1)),'first_media':((.05,.32,.27),('photo',1)),
+ 'first_fav':((.55,.33,.06),('star',1)),'first_share':((.10,.33,.50),('plane',1)),'first_shine':((.36,.13,.34),('spark',1))}
 def mat(name,col,rough,metal=0,trans=0,emit=0):
     m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']
     for k,v in (('Base Color',(*col,1)),('Roughness',rough),('Metallic',metal),('Transmission Weight',trans),('IOR',1.32 if trans else 1.5),('Emission Color',(*col,1)),('Emission Strength',emit)): b.inputs[k].default_value=v
@@ -32,8 +35,23 @@ def leaf(x,y,a,l,w): return [(x+cos(a)*l*t-sin(a)*s*w*sin(pi*t**.8)*l,y+sin(a)*l
 def stem(y0,y1,w=.022): return [(-w,y0),(w,y0),(w*.7,y1),(-w*.7,y1)]
 def ring(x,y,r,n=64): return [(x+r*cos(i*2*pi/n),y+r*sin(i*2*pi/n)) for i in range(n)]
 def rrect(w,h,r,a,ox,oy): return [(ox+cos(a)*x-sin(a)*y,oy+sin(a)*x+cos(a)*y) for sx,sy,q in ((1,1,0),(-1,1,1),(-1,-1,2),(1,-1,3)) for t in [q*pi/2+j*pi/16 for j in range(9)] for x,y in [(sx*(w-r)+r*cos(t),sy*(h-r)+r*sin(t))]]
+def star(x,y,R,k,n=5): return [(x+q*cos(a),y+q*sin(a)) for i in range(2*n) for q,a in [(R*(k if i%2 else 1),pi/2+i*pi/n)]]
 def emblem(kind,v,m):
     z=.12
+    if kind=='letter':   # 信封：底、封口
+        solid([rrect(.50,.34,.05,0,0,-.04)],z,m); solid([[(-.46,.27),(.46,.27),(0,-.10)],[(-.33,.215),(0,-.035),(.33,.215)]],z+.10,m,.02,.014)
+    elif kind=='door':   # 拱門，半開
+        arch=lambda w,b,t:[(-w,b),(w,b)]+[(w*cos(a),t+w*sin(a)) for a in [pi*i/32 for i in range(33)]]
+        solid([arch(.36,-.52,.14),arch(.26,-.46,.14)],z,m); solid([[(-.24,-.44),(.04,-.54),(.04,.30),(-.02,.33),(-.24,.26)],ring(-.03,-.10,.030,24)],z+.06,m,.03,.014)
+    elif kind=='photo':  # 相片：框、山、太陽
+        solid([rrect(.50,.42,.06,-.10,0,0),rrect(.40,.32,.02,-.10,0,0)],z,m); solid([[(-.36,-.22),(-.12,.10),(.02,-.05),(.14,.06),(.36,-.29)]],z,m,.03,.014); solid([ring(.17,.17,.065)],z,m,.03,.014)
+    elif kind=='star': solid([star(0,-.02,.56,.50)],z,m)
+    elif kind=='plane':  # 紙飛機：兩片機翼
+        solid([[(.52,.42),(-.52,.06),(-.16,-.08)]],z,m,.03,.016); solid([[(.52,.42),(-.06,-.13),(.20,-.40)]],z+.05,m,.03,.016); solid([[(-.13,-.13),(-.05,-.17),(-.10,-.42)]],z,m,.03,.012)
+    elif kind=='spark':
+        for x,y,q in ((-.10,-.08,.50),(.34,.32,.23),(.36,-.32,.14)): solid([[(x+k*cos(a),y+k*sin(a)) for a in [i*pi/48+.0327 for i in range(96)] for k in [q*(abs(cos(a))**.72+abs(sin(a))**.72)**(-1/.72)]]],z,m,.04,.018)
+    elif kind=='plant' or kind=='shine' or kind=='cards': old(kind,v,m,z)
+def old(kind,v,m,z):
     if kind=='plant':
         solid([stem(-.46,[0,-.02,.20,.18][v])],z,m)
         for y,l in [[(-.06,.44)],[(-.20,.34),(.16,.34)],[(-.26,.32),(.02,.28)]][v-1]:

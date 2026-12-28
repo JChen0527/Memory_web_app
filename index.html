@@ -2,8 +2,8 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<title>摸亮 Moliang</title>
-<meta name="claude:search" content="摸亮：寫實 3D 療癒互動小遊戲。把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在台灣老家的巷子、樹林或雪地裡。球會慢慢生鏽、長青苔、結冰，用手指摸亮，走進球裡看。搖手機會滾，抓起來可以丟，也能照現在的舊度送給別人。">
+<title>拭光 Shiguang</title>
+<meta name="claude:search" content="拭光：寫實 3D 療癒互動小遊戲。把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在台灣老家的巷子、樹林或雪地裡。球會慢慢生鏽、長青苔、結冰，用手指擦亮，走進球裡看。搖手機會滾，抓起來可以丟，也能照現在的舊度送給別人。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="only dark">
 <meta name="theme-color" content="#14302a">
@@ -14,8 +14,8 @@
 </head>
 <body>
 <svg class="sprite" aria-hidden="true"><symbol id="i-down" viewBox="0 0 24 24"><path d="m5.5 9 6.5 6.5L18.5 9"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="m5.5 15 6.5-6.5 6.5 6.5"/></symbol><symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/></symbol><symbol id="i-shelf" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4"/><circle cx="16.5" cy="15.8" r="3.7"/><circle cx="12.3" cy="8" r="3.7"/></symbol><symbol id="i-plate" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="9" rx="1.8"/><path d="M6.5 12h.01M17.5 12h.01M9.5 12h5"/></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M12 15V4.5M8 8l4-3.8L16 8M5.5 13v6h13v-6"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-in" viewBox="0 0 24 24"><path d="M12 4v11M8 11.5l4 4 4-4M5.5 15v4.5h13V15"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M8.6 9.4a4.6 4.6 0 0 1 2.6-1.9"/></symbol></svg>
-<canvas id="gl" aria-label="記憶球。拖曳可以抓起來丟，輕點可以走進球裡。按清潔之後，在球上摸可以摸亮，在球外拖曳可以旋轉。"></canvas><canvas id="fx" aria-hidden="true"></canvas>
-<div id="load"><p class="kai">摸亮<small lang="en">Moliang</small></p><span id="loadmsg">正在把光搬進來</span></div>
+<canvas id="gl" aria-label="記憶球。拖曳可以抓起來丟，輕點可以走進球裡。按清潔之後，在球上摸可以擦亮，在球外拖曳可以旋轉。"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+<div id="load"><p class="kai">拭光<small lang="en">Shiguang</small></p><span id="loadmsg">正在把光搬進來</span></div>
 
 <header id="top" hidden>
   <div><h1 class="kai" id="ballT"></h1><p id="state" aria-live="polite"></p></div>
@@ -25,7 +25,7 @@
 <section id="panel" class="dock" hidden aria-label="這顆球"><button class="tuck round" type="button" aria-label="收起介面"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-down"/></svg></button>
   <div id="times" hidden><button id="bFold" aria-expanded="true">收起時間</button><div class="body">
     <label class="row"><span>舊度</span><input id="rDays" type="range" min="0" max="1000" step="1"><output id="oDays"></output></label>
-    <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label>
+    <label class="row"><span>時刻</span><input id="rTod" type="range" min="0" max="24" step="0.05"><output id="oTod"></output></label><button type="button" id="bNow" class="line">回到現在</button>
   </div></div>
   <div class="old"><p><span id="stageT"></span><strong id="oldN"></strong></p><progress id="oldP" max="100" value="0" aria-label="舊度"></progress></div>
   <div class="acts"><button id="bClean" class="gold">清潔</button><button id="bEnter" class="line">回憶</button><button id="bKey" class="line" hidden></button></div>
@@ -35,12 +35,12 @@
 
 <div id="bareBar" hidden><button id="bFull" class="round" type="button"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path class="off" d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/><path class="on" d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/></svg></button><button id="bShow" class="pill" type="button"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-up"/></svg>選單</button></div>
 <section id="clean" hidden aria-label="清潔"><div id="cleanHead"><p id="cleanT" class="kai"></p><p id="cleanTip"></p></div><div id="cleanBar" class="dock"><div><p><span id="cleanL">還剩</span> <output id="cleanN" class="kai"></output></p><progress id="cleanP" max="100" value="0" aria-label="還剩多少沒擦乾淨"></progress></div><button id="cleanEnd" class="gold">先這樣</button></div></section>
-<div id="leave" role="alertdialog" aria-labelledby="leaveT" hidden><div><p id="leaveT" class="kai">要離開《摸亮》嗎？</p><div class="acts"><button id="leaveNo" class="line">留下</button><button id="leaveYes" class="gold">離開</button></div></div></div>
+<div id="leave" role="alertdialog" aria-labelledby="leaveT" hidden><div><p id="leaveT" class="kai">要離開《拭光》嗎？</p><div class="acts"><button id="leaveNo" class="line">留下</button><button id="leaveYes" class="gold">離開</button></div></div></div>
 
 <section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><p id="inTip"></p><button id="bFoil" class="line" type="button" hidden>預覽閃卡</button><button id="bOut" class="line"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg>返回</button></section>
 
 <section id="shelf" hidden aria-label="所有回憶">
-  <header><div><h2 class="kai" id="shelfT">所有回憶</h2><p id="today"></p></div><div id="shelfNav"><button id="bPage" class="pill" hidden>換一批</button><button id="bAward" class="pill">成就</button><button id="bCase" class="pill">閃卡</button></div></header>
+  <header><div><h2 class="kai" id="shelfT">所有回憶</h2><p id="today"></p></div><div id="shelfNav"><button id="bPage" class="pill" hidden>換一批</button><button id="bAward" class="pill">成就</button><button id="bCase" class="pill">閃卡</button><button id="bSet2" class="round" aria-label="設定"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-set"/></svg></button></div></header>
   <div id="card" class="dock"><button class="tuck round" type="button" aria-label="收起介面"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-down"/></svg></button><div id="cardInfo" hidden><div><p id="cName" class="kai"></p><p id="cState"></p></div><button id="cMore" class="round" aria-label="更多" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-more"/></svg></button><div class="pair"><button id="cStar" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>加入最愛</span></button><button id="cOpen" class="gold">拿出來</button></div><button id="cDel" hidden>刪除</button></div><div id="placeBar" class="strip"><button type="button" class="round sPrev" aria-label="場景往左"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg></button><div id="places" role="group" aria-label="回憶放的地方"></div><button type="button" class="round sNext" aria-label="場景往右"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg></button></div><nav class="tabs"><button id="bNew"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg>添加回憶</button><button id="bGet"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-in"/></svg>共享記憶</button></nav></div>
 </section>
 
@@ -68,7 +68,7 @@
 
 <dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" class="line" data-close>再想想</button><button class="gold">釘上去</button></div></form></dialog>
 
-<dialog id="dLogin"><video id="lgFilm" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" hidden></video><div><h2 class="kai">摸亮</h2><p>把回憶收進玻璃球，摸亮了再走進去。</p></div><div><p id="lgErr" class="note" role="alert"></p><div id="hWays"></div><button type="button" id="lgRetry" class="gold" hidden>再試一次</button><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。換手機登入，回憶都還在。</p></div></dialog>
+<dialog id="dLogin"><video id="lgFilm" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" hidden></video><div><h2 class="kai">拭光</h2><p>把回憶收進玻璃球，擦亮了再走進去。</p></div><div><p id="lgErr" class="note" role="alert"></p><div id="hWays"></div><button type="button" id="lgRetry" class="gold" hidden>再試一次</button><p id="lgApp" class="note" hidden>要用 Google 登入，請改用手機的瀏覽器開啟這個網址。</p><p class="note">只用來認出是你，不會讀取你的 email 或好友。換手機登入，回憶都還在。</p></div></dialog>
 
 <dialog id="dSet" aria-labelledby="dSetT"><header><button type="button" class="round" data-close aria-label="關閉設定"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dSetT">設定</h2></header>
   <section><h3 class="kai">聲音</h3><label class="row"><span>環境聲</span><input id="volAmb" type="range" min="0" max="100"><output id="volAmbN"></output></label><label class="row"><span>音效</span><input id="volFx" type="range" min="0" max="100"><output id="volFxN"></output></label></section>
@@ -98,7 +98,7 @@
 
 <dialog id="dAward" aria-labelledby="dAwardT"><header><button type="button" class="round" data-close aria-label="關閉成就"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dAwardT">成就</h2><output id="awN" aria-label="達成的數量"></output></header><div id="awList"></div></dialog>
 
-<dialog id="dFoil" aria-labelledby="dFoilT"><header><button type="button" class="round" data-close aria-label="關閉收集櫃"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dFoilT">閃卡收集櫃</h2><output id="fcCount"></output></header>
+<dialog id="dFoil" aria-labelledby="dFoilT"><header><button type="button" class="round" data-close aria-label="關閉收集櫃"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dFoilT">閃卡收集櫃</h2><output id="fcCount"></output><button type="button" id="bSet3" class="round" aria-label="設定"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-set"/></svg></button></header>
   <div id="fcStage"><div id="fcTurn" aria-hidden="true"><canvas id="fcCard"></canvas><p id="fcNone" class="kai">？</p></div></div>
   <div id="fcSide"><div id="fcInfo"><div role="status"><p id="fcName" class="kai"></p><p id="fcFrom"></p></div><button id="fcGo" type="button" class="gold">看這顆球</button></div>
   <div id="fcPage" hidden><button id="fcPrev" type="button" class="round" aria-label="上一張"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><span id="fcN"></span><button id="fcNext" type="button" class="round" aria-label="下一張"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button></div>
@@ -107,6 +107,7 @@
 <dialog id="dFog" aria-labelledby="fogT"><button type="button" id="fogX" class="round" data-close aria-label="關閉"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
   <div role="status"><h2 class="kai" id="fogT"></h2><p id="fogN"></p></div>
   <div id="fogBox"><img id="fogBall" alt=""><svg id="fogLock" viewBox="0 0 48 56" aria-hidden="true"><path d="M13 25v-8a11 11 0 0 1 22 0v8" fill="none" stroke="#fff" stroke-width="6"/><rect x="4" y="23" width="40" height="31" rx="9" fill="#fff"/><path d="M24 33a4.5 4.5 0 0 0-2.4 8.3L20.5 47h7l-1.1-5.7A4.5 4.5 0 0 0 24 33z" fill="#6d7c77"/></svg><img id="fogPic" alt=""><canvas id="fogCv" aria-hidden="true"></canvas></div>
+  <div id="fogCan" hidden><p></p><div></div></div>
   <div class="strip" id="fogStrip"><div id="fogRow" role="group" aria-label="所有場景"></div></div><div id="fogBar"><i></i><b id="fogC"></b></div>
   <div class="end"><button type="button" id="fogTry" class="line" hidden>預覽解鎖</button><button type="button" id="fogGo" class="line">直接擦開</button><button type="button" id="fogOk" class="gold">好</button></div></dialog>
 
@@ -114,7 +115,7 @@
   <div id="gAsk"><p>朋友傳來一段記憶時，把整則訊息複製起來，再到這裡貼上。</p><button type="button" id="gPaste" class="gold"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8.5 5.5H6v14h12v-14h-2.5M9 4h6v3.5H9z"/></svg>貼上</button><label for="gCode">或自己貼在這裡</label><textarea id="gCode" rows="2" autocomplete="off" spellcheck="false"></textarea><p id="gErr" class="note" role="alert"></p></div>
   <div id="gFound" hidden><p id="gFrom" role="status"></p><p class="plate kai"><span id="gName"></span></p><p id="gState" class="note"></p></div>
   <div class="end"><button type="button" class="line" data-close>再想想</button><button class="gold" id="gOpen" hidden>打開看看</button></div></form></dialog>
-<div id="move" role="status" hidden><p>《摸亮》搬新家了。請先在設定裡備份，再到新網站還原，回憶才會跟著過去。</p><div class="acts"><a id="moveGo" class="gold" rel="noopener">前往新網站</a><button id="moveNo" class="line">稍後</button></div></div>
+<div id="move" role="status" hidden><p>《拭光》搬新家了。請先在設定裡備份，再到新網站還原，回憶才會跟著過去。</p><div class="acts"><a id="moveGo" class="gold" rel="noopener">前往新網站</a><button id="moveNo" class="line">稍後</button></div></div>
 <div id="toast" role="status"></div>
 <script src="js/boot.js"></script>
 <script src="js/envs.js"></script><script src="js/moliang-kit.js"></script>

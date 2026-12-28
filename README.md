@@ -1,6 +1,6 @@
-# 摸亮 Moliang
+# 拭光 Shiguang
 
-把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在樹林、台灣老家的巷子、雪地、海邊、沙漠或草原上。球會慢慢長青苔、生鏽、結冰。用手指把它摸亮，再走進球裡看。
+把一句回憶、照片、影片或聲音收進玻璃球，釘上一塊小鐵牌，放在樹林、台灣老家的巷子、雪地、海邊、沙漠或草原上。球會慢慢長青苔、生鏽、結冰。用手指把它擦亮，再走進球裡看。
 
 網址：https://jchen0527.github.io/Memory_web_app/
 
@@ -67,6 +67,9 @@ npm run deploy     # 部署到 Cloudflare
 全站只用一套：[Noto Sans TC 思源黑體](https://github.com/notofonts/noto-cjk)，SIL Open Font License 1.1（`assets/font/OFL-Noto.txt`），英文和數字用它自己的字。介面文字有改時，跑 `tools/fonts.py` 重做小字型檔。
 
 ## 成就與場景
-- `js/awards.js`：成就頁。要加新成就，在 `list()` 多放一筆，玻璃珠用 `tools/medals/medals.py` 做（珠色、圖案、玻璃、銅座分層），放在 `assets/medal/`
+- `js/awards.js`：成就頁。要加新成就，在 `groups()` 多放一筆，玻璃珠用 `tools/medals/medals.py` 做（珠色、圖案、玻璃、銅座分層），放在 `assets/medal/`
 - `js/fog.js`：解鎖卡片；卡片上的球在 `assets/ball/`，由 `tests/browser/cutout.cjs` 和 `tools/medals/ball.py` 產生
+- `js/hits.js`：碰撞聲，每種地面一行，分成重量、撞擊、碎屑、餘音四層，在瀏覽器裡合成，沒有用到錄音
+- 選擇圖和解鎖圖（`assets/thumb/`）：`tools/scenes/shot.py` → `tests/browser/shot.cjs` → `tools/scenes/thumb2.py`
+- 新手成就：`worker/src/unlock.js` 的 `FIRSTS`，介面文字在 `js/main.js` 的 `FIRST` 和 `js/awards.js` 的 `HOW`
 - `js/strip.js`：可以左右滑的一排（場景、放在哪裡、解鎖卡片共用），場景再多也只有一排

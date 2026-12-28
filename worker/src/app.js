@@ -25,6 +25,7 @@ export function makeApp(P = auth.PROVIDERS) {
     const as = req.headers.get('X-Moliang-User'); if (as && as !== uid) throw new Fail(409, 'other_user'); // 別的分頁換人登入了：這一頁還是上一位的球，不能存進現在這個帳號
     const db = await open(env, s.user);
     if (a === 'me' && is('PATCH', 1)) { await db.rename(await body(req, 500)); return json({ ok: true }); }
+    if (a === 'me' && b === 'first' && is('POST', 2)) return json(await db.first(await body(req, 500)));
     if (a === 'me' && is('DELETE', 1)) { if (Date.now() - s.authAt > FRESH) throw new Fail(403, 'confirm_first'); await db.destroy(); await auth.log(env, 'delete_account'); return json({ ok: true }, 200, [session.clear()]); }
     if (a === 'balls') {
       if (is('GET', 1)) { const n = Number(url.searchParams.get('since') || 0); if (!Number.isSafeInteger(n) || n < 0) throw new Fail(400, 'bad_since'); return json(await db.balls(n)); }

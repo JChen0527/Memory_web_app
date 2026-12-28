@@ -36,6 +36,7 @@ async function run() {
   if (!user || !meta.asked) return; if (foreign()) return hooks.other?.(); if (busy) { again = true; return; } busy = true; hooks.status('saving'); const seen = new Set(); let err = null;
   try {
     for (const id of [...meta.del]) { try { await api.del(id); } catch (e) { if (e.status !== 404) throw e; } meta.del = meta.del.filter(x => x !== id); keep(); }
+    const left = (meta.first || []).filter(k => !meta.unlock?.first?.includes(k)); if (left.length && meta.unlock?.first) try { meta.unlock = { ...meta.unlock, first: (await api.first(left)).unlock.first }; keep(); } catch (e) { if (e.status !== 400 && e.status !== 404) throw e; }
     for (let more = true; more;) { const r = await api.balls(meta.seq); for (const s of r.balls) { if (!user) break; if (!meta.del.includes(s.id)) await apply(s, seen); meta.seq = s.seq; keep(); } more = r.more; }
     for (const b of await mine()) if (user && (waiting(b) || (!meta.skip.includes(b.id) && missing(b)))) await push(b, seen);
   } catch (e) { err = e; if (e.status === 401) user = null; if (e.message === 'other_user') { busy = false; hooks.other?.(); return; } }
@@ -54,7 +55,7 @@ export const sync = {
   },
   async toAsk() { return meta.asked ? 0 : (await mine()).filter(b => !meta.skip.includes(b.id)).length; },
   async answer(yes) { if (!yes) meta.skip.push(...(await mine()).map(b => b.id)); meta.asked = true; keep(); return run(); },
-  get unlock() { return meta.unlock; }, get fog() { return meta.fog || []; }, cleared(e) { meta.fog = (meta.fog || []).filter(x => x !== e); keep(); },
+  get unlock() { return meta.unlock; }, get fog() { return meta.fog || []; }, get firsts() { return [...new Set([...meta.first || [], ...meta.unlock?.first || []])]; }, first(k) { if (this.firsts.includes(k)) return false; (meta.first ||= []).push(k); keep(); this.soon(1500); return true; }, cleared(e) { meta.fog = (meta.fog || []).filter(x => x !== e); keep(); },
   foils(id) { return meta.b[id]?.foil || {}; }, // 哪幾張是閃卡：{ 第幾個檔案: 種類 }
   run, soon(ms = 4000) { if (!user) return; clearTimeout(timer); timer = setTimeout(run, ms); }, removed(id) { if (meta.b[id]) { delete meta.b[id]; meta.del.push(id); keep(); this.soon(500); } },
   async unsaved() { return (await mine()).filter(b => !meta.skip.includes(b.id) && (waiting(b) || missing(b))).length + meta.del.length; },
