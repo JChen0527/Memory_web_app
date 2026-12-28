@@ -34,6 +34,7 @@
   `ONLY=rocks` 只算石頭層，`HIDE=plants` 拿掉花草層，`SAVE=1` 另存成分好層的 Blender 檔。清單在 `tools/scenes/layers.py`。
 - **球**：玻璃、名牌、裡面的回憶、外面長的東西各是一層。長的東西每一種各有自己的顏色圖與高度圖（`assets/skin_<種類>.webp`、`skin_<種類>_h.webp`），葉子和藤壺出現的先後在 `skin_aux.webp`；換一種只換那兩張。
 - **引擎**（`tools/kit/`）：每個功能一個檔，由 `build.py` 依序組成 `js/moliang-kit.js`。
+  Windows 的 Chrome 編譯大型著色器很慢（整張一起要一分多鐘，頁面會凍住），所以那裡改成分層畫：`split.py`。其他裝置照舊一次畫完，`tests/browser/layers.cjs` 逐點比對兩種畫法。改 `WORLD` 後兩種都要測。
 
 - `js/store.js`：IndexedDB 存檔與送球代碼
 
