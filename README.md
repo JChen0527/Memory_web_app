@@ -64,4 +64,9 @@ npm run deploy     # 部署到 Cloudflare
 
 ## 字型
 
-標題和名牌：[Noto Serif TC 思源宋體](https://github.com/notofonts/noto-cjk)；內文和按鈕：Noto Sans TC 思源黑體，SIL Open Font License 1.1（`assets/font/OFL-Noto.txt`）。介面文字有改時，跑 `tools/fonts.py` 重做小字型檔。球裡的信：[LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC)，SIL Open Font License 1.1（`assets/font/OFL.txt`）。
+全站只用一套：[Noto Sans TC 思源黑體](https://github.com/notofonts/noto-cjk)，SIL Open Font License 1.1（`assets/font/OFL-Noto.txt`），英文和數字用它自己的字。介面文字有改時，跑 `tools/fonts.py` 重做小字型檔。
+
+## 成就與場景
+- `js/awards.js`：成就頁。要加新成就，在 `list()` 多放一筆，獎牌用 `tools/medals/medals.py` 做（底板、外框、琺瑯、圖案分層），放在 `assets/medal/`
+- `js/fog.js`：解鎖卡片；卡片上的球在 `assets/ball/`，由 `tests/browser/cutout.cjs` 和 `tools/medals/ball.py` 產生
+- `js/strip.js`：可以左右滑的一排（場景、放在哪裡、解鎖卡片共用），場景再多也只有一排

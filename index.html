@@ -8,7 +8,7 @@
 <meta name="color-scheme" content="only dark">
 <meta name="theme-color" content="#14302a">
 <meta name="referrer" content="no-referrer">
-<link rel="preload" href="assets/font/ui-sans.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/font/ui-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/font/ui-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/font/font.css">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -40,8 +40,8 @@
 <section id="inside" hidden aria-label="球的裡面"><p id="inText" class="sr"></p><p id="inState"></p><p id="inTip"></p><button id="bFoil" class="line" type="button" hidden>預覽閃卡</button><button id="bOut" class="line"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg>返回</button></section>
 
 <section id="shelf" hidden aria-label="所有回憶">
-  <header><div><h2 class="kai" id="shelfT">所有回憶</h2><p id="today"></p></div><div id="shelfNav"><button id="bPage" class="pill" hidden>換一批</button><button id="bCase" class="pill">閃卡</button></div></header>
-  <div id="card" class="dock"><button class="tuck round" type="button" aria-label="收起介面"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-down"/></svg></button><div id="cardInfo" hidden><div><p id="cName" class="kai"></p><p id="cState"></p></div><button id="cMore" class="round" aria-label="更多" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-more"/></svg></button><div class="pair"><button id="cStar" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>加入最愛</span></button><button id="cOpen" class="gold">拿出來</button></div><button id="cDel" hidden>刪除</button></div><div id="places" role="group" aria-label="回憶放的地方"></div><nav class="tabs"><button id="bNew"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg>添加回憶</button><button id="bGet"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-in"/></svg>共享記憶</button></nav></div>
+  <header><div><h2 class="kai" id="shelfT">所有回憶</h2><p id="today"></p></div><div id="shelfNav"><button id="bPage" class="pill" hidden>換一批</button><button id="bAward" class="pill">成就</button><button id="bCase" class="pill">閃卡</button></div></header>
+  <div id="card" class="dock"><button class="tuck round" type="button" aria-label="收起介面"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-down"/></svg></button><div id="cardInfo" hidden><div><p id="cName" class="kai"></p><p id="cState"></p></div><button id="cMore" class="round" aria-label="更多" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-more"/></svg></button><div class="pair"><button id="cStar" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><span>加入最愛</span></button><button id="cOpen" class="gold">拿出來</button></div><button id="cDel" hidden>刪除</button></div><div id="placeBar" class="strip"><button type="button" class="round sPrev" aria-label="場景往左"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg></button><div id="places" role="group" aria-label="回憶放的地方"></div><button type="button" class="round sNext" aria-label="場景往右"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg></button></div><nav class="tabs"><button id="bNew"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg>添加回憶</button><button id="bGet"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-in"/></svg>共享記憶</button></nav></div>
 </section>
 
 <dialog id="dHello"><form id="fHello"><h2 class="kai">怎麼稱呼你？</h2><label for="hName">你的名字</label><input id="hName" maxlength="12" autocomplete="nickname" required>
@@ -55,7 +55,7 @@
   <div data-step="2" hidden><fieldset><legend>照片、影片、聲音（合計最多五個）</legend><ul id="nList" hidden></ul><label id="nAdd"><input id="nMedia" type="file" accept="image/*,video/*,audio/*" multiple><span id="nAddT">加照片、影片或聲音</span></label></fieldset>
   <p id="nNote" class="note" role="status"></p><dl class="limit"><div><dt>照片</dt><dd>不限大小，會自動縮小</dd></div><div><dt>影片</dt><dd>15 秒、20 MB 以內</dd></div><div><dt>聲音</dt><dd>60 秒、20 MB 以內</dd></div></dl>
   <fieldset><legend>哪一天（可以不填）</legend><div class="date"><select id="nY" aria-label="年"></select><select id="nM" aria-label="月"></select><select id="nD" aria-label="日"></select></div></fieldset></div>
-  <div data-step="3" hidden><fieldset><legend class="sr">放在哪裡</legend><div id="nEnv"></div></fieldset><p class="note">放下後就不能換地方了。</p></div>
+  <div data-step="3" hidden><fieldset><legend class="sr">放在哪裡</legend><div class="strip"><button type="button" class="round sPrev" aria-label="場景往左"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg></button><div id="nEnv"></div><button type="button" class="round sNext" aria-label="場景往右"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><use href="#i-back"/></svg></button></div></fieldset><p class="note">放下後就不能換地方了。</p></div>
   </div></form></dialog>
 
 <dialog id="dSend"><form id="fSend"><h2 class="kai">分享回憶</h2>
@@ -82,6 +82,8 @@
   <section><h3 class="kai">帳號</h3>
     <div class="set"><div><b id="setNameN"></b><p class="note">分享回憶時署這個名字</p></div><button id="setName" type="button">改名</button></div>
     <div id="setAcc" hidden><p class="note" id="accN" role="status"></p><div id="accB"></div></div></section>
+  <section><h3 class="kai">成就</h3>
+    <div class="set"><div><b>成就</b><p class="note">收集到的獎牌，和離下一面還有多遠</p></div><button id="setAward" type="button">打開</button></div></section>
   <section><h3 class="kai">閃卡</h3>
     <div class="set"><div><b>收集到的亮膜</b><p class="note">放進照片或影片時，每張有 1% 的機會變成閃卡。球擦得越亮，它越閃</p></div><output id="foilN"></output></div>
     <div class="set"><div><b>閃卡收集櫃</b><p class="note">拿起來轉一轉，看光澤怎麼變</p></div><button id="setCase" type="button">打開</button></div></section>
@@ -94,15 +96,19 @@
     <div class="set"><div><b>另存一份</b><p class="note">下載成檔案。檔案沒有加密，請收在只有你看得到的地方</p></div><button id="bakSave" type="button">下載</button></div>
     <div class="set"><div><b>從檔案讀回來</b></div><button id="bakLoad" type="button">選檔案</button></div><input id="bakFile" type="file" hidden></section></dialog>
 
+<dialog id="dAward" aria-labelledby="dAwardT"><header><button type="button" class="round" data-close aria-label="關閉成就"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dAwardT">成就</h2><output id="awN" aria-label="達成的數量"></output></header><div id="awList"></div></dialog>
+
 <dialog id="dFoil" aria-labelledby="dFoilT"><header><button type="button" class="round" data-close aria-label="關閉收集櫃"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><h2 class="kai" id="dFoilT">閃卡收集櫃</h2><output id="fcCount"></output></header>
-  <div id="fcStage"><canvas id="fcCard" aria-hidden="true"></canvas><p id="fcNone" class="kai" aria-hidden="true">？</p></div>
+  <div id="fcStage"><div id="fcTurn" aria-hidden="true"><canvas id="fcCard"></canvas><p id="fcNone" class="kai">？</p></div></div>
   <div id="fcSide"><div id="fcInfo"><div role="status"><p id="fcName" class="kai"></p><p id="fcFrom"></p></div><button id="fcGo" type="button" class="gold">看這顆球</button></div>
   <div id="fcPage" hidden><button id="fcPrev" type="button" class="round" aria-label="上一張"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button><span id="fcN"></span><button id="fcNext" type="button" class="round" aria-label="下一張"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#i-back"/></svg></button></div>
   <div id="fcKinds" role="group" aria-label="亮膜種類"></div></div></dialog>
 
-<dialog id="dFog" aria-labelledby="fogT"><div id="fogBox"><img id="fogPic" alt=""><canvas id="fogCv" aria-hidden="true"></canvas></div>
-  <div role="status"><h2 class="kai" id="fogT"></h2><p id="fogN"></p></div><div id="fogRow"><div id="fogBar"><i></i></div><b id="fogC"></b></div>
-  <div class="end"><button type="button" id="fogTry" class="line" hidden>預覽解鎖</button><button type="button" id="fogOk" class="gold" data-close>好</button><button type="button" id="fogGo" class="line" hidden>直接擦開</button></div></dialog>
+<dialog id="dFog" aria-labelledby="fogT"><button type="button" id="fogX" class="round" data-close aria-label="關閉"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  <div role="status"><h2 class="kai" id="fogT"></h2><p id="fogN"></p></div>
+  <div id="fogBox"><img id="fogBall" alt=""><svg id="fogLock" viewBox="0 0 48 56" aria-hidden="true"><path d="M13 25v-8a11 11 0 0 1 22 0v8" fill="none" stroke="#fff" stroke-width="6"/><rect x="4" y="23" width="40" height="31" rx="9" fill="#fff"/><path d="M24 33a4.5 4.5 0 0 0-2.4 8.3L20.5 47h7l-1.1-5.7A4.5 4.5 0 0 0 24 33z" fill="#6d7c77"/></svg><img id="fogPic" alt=""><canvas id="fogCv" aria-hidden="true"></canvas></div>
+  <div class="strip" id="fogStrip"><div id="fogRow" role="group" aria-label="所有場景"></div></div><div id="fogBar"><i></i><b id="fogC"></b></div>
+  <div class="end"><button type="button" id="fogTry" class="line" hidden>預覽解鎖</button><button type="button" id="fogGo" class="line">直接擦開</button><button type="button" id="fogOk" class="gold">好</button></div></dialog>
 
 <dialog id="dGet"><form id="fGet" novalidate><h2 class="kai">共享記憶</h2>
   <div id="gAsk"><p>朋友傳來一段記憶時，把整則訊息複製起來，再到這裡貼上。</p><button type="button" id="gPaste" class="gold"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8.5 5.5H6v14h12v-14h-2.5M9 4h6v3.5H9z"/></svg>貼上</button><label for="gCode">或自己貼在這裡</label><textarea id="gCode" rows="2" autocomplete="off" spellcheck="false"></textarea><p id="gErr" class="note" role="alert"></p></div>

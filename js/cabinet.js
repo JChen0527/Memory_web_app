@@ -24,23 +24,23 @@ async function show() {
   const L = mine(), c = L[idx = Math.max(0, Math.min(idx, L.length - 1))], my = ++live; drop(); asp = 1.5;
   for (const b of $('fcKinds').children) { const on = +b.dataset.k === kind; b.setAttribute('aria-pressed', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   $('fcNone').hidden = !!c; $('fcName').textContent = c ? names[kind] : '還沒遇到'; $('fcFrom').textContent = !c ? '放進照片或影片，每張有 1% 的機會是閃卡' : c.sample ? '樣張，只有管理員看得到' : `${c.ball.name}${c.dirt > .02 ? `　球舊\u00a0${Math.round(c.dirt * 100)}%，擦亮會更閃` : ''}`;
-  $('fcPage').hidden = L.length < 2; $('fcN').textContent = `${idx + 1}／${L.length}`; $('fcGo').hidden = !c || !!c.sample; if (!c) return size();
+  $('fcPage').hidden = L.length < 2; $('fcN').textContent = `${idx + 1}/${L.length}`; $('fcGo').hidden = !c || !!c.sample; if (!c) return size();
   const s = await open1(c.file); if (my !== live) { if (s.u) URL.revokeObjectURL(s.u); return; } url = s.u; if (!s.el) { $('fcFrom').textContent = '這張打不開'; return size(); }
   src = { ...s, dirt: c.dirt || 0 }; asp = fitOf(s.r); if (s.video) s.el.play().catch(() => { }); upload(); size();
 }
-function size() { const b = $('fcStage').getBoundingClientRect(), w = Math.min(b.width * .86, b.height * .84 * asp, 560), h = w / asp, d = Math.min(2, devicePixelRatio || 1), c = $('fcCard'); c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = Math.round(w * d); c.height = Math.round(h * d); seen = 0; }
+function size() { const b = $('fcStage').getBoundingClientRect(), w = Math.min(b.width * .86, b.height * .84 * asp, 560), h = w / asp, d = Math.min(2, devicePixelRatio || 1), c = $('fcCard'); c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = Math.round(w * d); c.height = Math.round(h * d); $('fcNone').style.fontSize = h * .42 + 'px'; seen = 0; }
 function frame(t) {
   raf = requestAnimationFrame(frame); if (document.hidden || seen && t - last < 30) return; const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (still.matches && seen && !drag && !src?.video) return; T += dt; seen = 1; draw(dt);
 }
 function draw(dt) {
   const s = tiltOf(), away = still.matches ? [0, 0] : [Math.sin(T * .7) * .30, Math.sin(T * .53 + 1) * .13], to = drag ? [drag.y, drag.p] : s ? [away[0] * .25 - s[0] * .32, away[1] * .25 + s[1] * .28] : away, k = Math.min(1, dt * (drag ? 16 : s ? 9 : 4)) || (still.matches ? 1 : 0); yaw += (to[0] - yaw) * k; pit += (to[1] - pit) * k;
-  const c = $('fcCard'); c.style.transform = `perspective(900px) rotateY(${yaw}rad) rotateX(${-pit}rad)`; if (src?.video && src.el.readyState > 1) upload(); const n = .83 / Math.hypot(asp, 1), r = src ? src.r / asp : 1, d = src?.dirt || 0, x = Math.min(1, Math.max(0, (d - .02) / .53));
+  const c = $('fcCard'); $('fcTurn').style.transform = `perspective(900px) rotateY(${yaw}rad) rotateX(${-pit}rad)`; if (src?.video && src.el.readyState > 1) upload(); const n = .83 / Math.hypot(asp, 1), r = src ? src.r / asp : 1, d = src?.dirt || 0, x = Math.min(1, Math.max(0, (d - .02) / .53));
   gl.viewport(0, 0, c.width, c.height); gl.uniform1f(U.T, T); gl.uniform2f(U.hd, asp * n, n); gl.uniform2f(U.crop, Math.min(1, 1 / r), Math.min(1, r)); gl.uniform2f(U.tl, Math.sin(yaw), Math.sin(pit)); gl.uniform1f(U.kind, kind); gl.uniform1f(U.shine, 1 - .65 * x * x * (3 - 2 * x)); gl.uniform1f(U.has, src ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 export const cabinet = {
   // cards：[{ k 種類, ball, file, dirt, sample }]；tilt：手機傾斜；see：去看這顆球
   open(o) {
-    ({ names, tilt: tiltOf, see: onSee } = o); all = o.cards; if (!gl && !init()) return; const own = all.filter(c => !c.sample), have = new Set(own.map(c => c.k)); kind = have.size ? Math.min(...have) : 1; idx = 0; yaw = pit = 0; $('fcCount').textContent = `${have.size}／${names.length - 1} 種`;
+    ({ names, tilt: tiltOf, see: onSee } = o); all = o.cards; if (!gl && !init()) return; const own = all.filter(c => !c.sample), have = new Set(own.map(c => c.k)); kind = have.size ? Math.min(...have) : 1; idx = 0; yaw = pit = 0; $('fcCount').textContent = `${have.size}/${names.length - 1} 種`;
     $('fcKinds').replaceChildren(...names.slice(1).map((t, i) => { const k = i + 1, n = own.filter(c => c.k === k).length, open = n || all.some(c => c.k === k), b = document.createElement('button'), s = document.createElement('i'), l = document.createElement('span'), m = document.createElement('small'); b.type = 'button'; b.dataset.k = k; s.className = open ? 'f' + k : ''; l.textContent = open ? t : '？'; m.textContent = n ? `×${n}` : open ? '樣張' : '沒有'; b.append(s, l, m); if (!open) b.setAttribute('aria-label', '還沒遇到的閃卡'); return b; }));
     $('dFoil').showModal(); show(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   },
