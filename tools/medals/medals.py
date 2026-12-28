@@ -1,71 +1,68 @@
-"""成就獎牌。分四層，改哪一層就動哪裡：plate 底板、rim 外框、enamel 琺瑯、emblem 圖案。
-用法：python3.13 medals.py <輸出資料夾> <NotoSansTC.ttf> [id ...]   （要有 bpy）。每面牌出兩張：<id>.png 達成、<id>_off.png 還沒達成"""
+"""成就玻璃珠。分四層，改哪一層就動哪裡：bowl 珠子裡的顏色、emblem 圖案、shell 玻璃、stand 銅座。
+達成的是擦亮的玻璃，還沒達成的蒙著一層霧（shell 變粗、bowl 變灰）。
+用法：python3.13 medals.py <輸出資料夾> [id ...]（要有 bpy）。每顆出兩張：<id>.png 達成、<id>_off.png 還沒達成"""
 import bpy,sys,math,os
 from math import pi,cos,sin
-OUT,FONT=sys.argv[1:3]; ONLY=sys.argv[3:]
-SILVER,GOLD,ROSE=(.80,.81,.82),(.95,.68,.22),(.93,.62,.48)
-# id: 形狀, 金屬, 琺瑯顏色（None = 整面金屬）, 圖案
-MEDALS={
- 'city': ('capsule',SILVER,None,('text','3')),
- 'reef': ('hexagon',SILVER,(.012,.045,.13),('text','7')),
- 'alp':  ('capsule',GOLD,None,('text','15')),
- 'snow': ('circle',SILVER,(.03,.24,.19),('sparks',1)),
- 'dune': ('hexagon',GOLD,(.30,.025,.02),('sparks',3)),
- 'foil1':('square',SILVER,None,('cards',1)),
- 'foils':('circle',ROSE,(.12,.02,.22),('cards',3))}
-CORE={'circle':([(0,0)],1.),'capsule':([(0,.36),(0,-.36)],.66),'square':([(.66,.66),(-.66,.66),(-.66,-.66),(.66,-.66)],.26),
-      'hexagon':([(.86*cos(pi/2+i*pi/3),.86*sin(pi/2+i*pi/3)) for i in range(6)],.16)}
-def outline(shape,inset=0.):  # 圓角外形，往內縮 inset
-    P,r=CORE[shape]; r-=inset
-    if r<.02: k=1-(.02-r)/.75; P=[(x*k,y*k) for x,y in P]; r=.02
-    if len(P)==1: return [(r*cos(a*pi/48),r*sin(a*pi/48)) for a in range(96)]
-    out=[]; n=len(P)
-    for i,(x,y) in enumerate(P):
-        a0,a1=[math.atan2(-(q[0]-p[0]),q[1]-p[1]) for p,q in ((P[i-1],P[i]),(P[i],P[(i+1)%n]))]
-        while a1<a0-1e-6: a1+=2*pi
-        out+=[(x+r*cos(a0+(a1-a0)*t/16),y+r*sin(a0+(a1-a0)*t/16)) for t in range(17)]
-    return out
-def solid(name,loops,z,h,bevel,mat):
-    c=bpy.data.curves.new(name,'CURVE'); c.dimensions='2D'; c.fill_mode='BOTH'; c.extrude=h/2; c.bevel_depth=bevel; c.bevel_resolution=5
+from mathutils import Vector
+OUT=sys.argv[1]; ONLY=sys.argv[2:]
+BRASS=(.86,.55,.20); CREAM=(.98,.90,.72)
+# id: 珠子顏色, 圖案。放回憶的日子：芽一直長大；擦亮：月牙越來越圓；閃卡：一張、一疊
+MEDALS={'city':((.10,.34,.13),('plant',1)),'reef':((.04,.30,.33),('plant',2)),'alp':((.50,.20,.05),('plant',3)),
+ 'snow':((.10,.20,.42),('shine',1)),'dune':((.55,.31,.05),('shine',2)),'foil1':((.42,.09,.13),('cards',1)),'foils':((.27,.10,.38),('cards',3))}
+def mat(name,col,rough,metal=0,trans=0,emit=0):
+    m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']
+    for k,v in (('Base Color',(*col,1)),('Roughness',rough),('Metallic',metal),('Transmission Weight',trans),('IOR',1.32 if trans else 1.5),('Emission Color',(*col,1)),('Emission Strength',emit)): b.inputs[k].default_value=v
+    return m
+def deep(m,col,k):  # 珠子的深度：中間偏下最亮，往邊緣變深
+    n=m.node_tree; b=n.nodes['Principled BSDF']; geo=n.nodes.new('ShaderNodeNewGeometry'); d=n.nodes.new('ShaderNodeVectorMath'); d.operation='DISTANCE'; d.inputs[1].default_value=(.10,-.30,-.88); r=n.nodes.new('ShaderNodeValToRGB'); e=r.color_ramp.elements
+    e[0].position=0; e[0].color=(*[min(1,x*1.5*k+.05) for x in col],1); e[1].position=1; e[1].color=(*[x*.14*k for x in col],1); q=r.color_ramp.elements.new(.5); q.color=(*[x*.62*k for x in col],1)
+    n.links.new(geo.outputs['Position'],d.inputs[0]); n.links.new(d.outputs['Value'],r.inputs[0]); [n.links.new(r.outputs[0],b.inputs[i]) for i in ('Base Color','Emission Color')]
+def put(o,m,sm=True):
+    o.data.materials.append(m)
+    if sm: 
+        for p in o.data.polygons: p.use_smooth=True
+    return o
+def solid(loops,z,m,h=.05,bevel=.028):
+    c=bpy.data.curves.new('emblem','CURVE'); c.dimensions='2D'; c.fill_mode='BOTH'; c.extrude=h/2; c.bevel_depth=bevel; c.bevel_resolution=5
     for L in loops:
         s=c.splines.new('POLY'); s.points.add(len(L)-1); s.use_cyclic_u=True
         for p,(x,y) in zip(s.points,L): p.co=(x,y,0,1)
-    return add(name,c,z+h/2+bevel,mat)
-def add(name,c,z,mat):
-    o=bpy.data.objects.new(name,c); o.location.z=z; bpy.context.collection.objects.link(o); c.materials.append(mat); return o
-def metal(col,rough):
-    m=bpy.data.materials.new('metal'); m.use_nodes=True; n=m.node_tree; b=n.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*col,1); b.inputs['Metallic'].default_value=1; b.inputs['Roughness'].default_value=rough
-    g=n.nodes.new('ShaderNodeTexNoise'); g.inputs['Scale'].default_value=9; t=n.nodes.new('ShaderNodeTexCoord'); k=n.nodes.new('ShaderNodeMapping'); k.inputs['Scale'].default_value=(1,28,1); k.inputs['Rotation'].default_value=(0,0,.5); u=n.nodes.new('ShaderNodeBump'); u.inputs['Strength'].default_value=.035
-    n.links.new(t.outputs['Object'],k.inputs[0]); n.links.new(k.outputs[0],g.inputs['Vector']); n.links.new(g.outputs[0],u.inputs['Height']); n.links.new(u.outputs[0],b.inputs['Normal'])
-    gr=n.nodes.new('ShaderNodeTexGradient'); q=n.nodes.new('ShaderNodeMapping'); q.inputs['Location'].default_value=(.5,0,0); q.inputs['Rotation'].default_value=(0,0,.95); q.inputs['Scale'].default_value=(.62,.62,1); rp=n.nodes.new('ShaderNodeValToRGB'); e=rp.color_ramp.elements
-    e[0].position=0; e[0].color=(*[x*.38 for x in col],1); e[1].position=1; e[1].color=(*[x*.62 for x in col],1)
-    for p,k in ((.42,.80),(.60,1.),(.74,1.),(.86,.72)): z=rp.color_ramp.elements.new(p); z.color=(*[min(1,x*k*1.12) for x in col],1)  # 斜斜的一道光
-    geo=n.nodes.new('ShaderNodeNewGeometry'); n.links.new(geo.outputs['Position'],q.inputs[0]); n.links.new(q.outputs[0],gr.inputs[0]); n.links.new(gr.outputs[0],rp.inputs[0]); n.links.new(rp.outputs[0],b.inputs['Base Color']); return m
-def plain(col,rough,coat=0):
-    m=bpy.data.materials.new('plain'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*col,1); b.inputs['Roughness'].default_value=rough; b.inputs['Coat Weight'].default_value=coat; b.inputs['Coat Roughness'].default_value=.08; return m
-def spark(x,y,r,p=.62): return [(x+k*cos(a),y+k*sin(a)) for a in [i*pi/48 for i in range(96)] for k in [r*(abs(cos(a))**p+abs(sin(a))**p)**(-1/p)]]
-def card(a,s,dx=0,dy=0):
-    w,h,r=.30*s,.44*s,.07*s; L=[(sx*(w-r)+r*cos(t),sy*(h-r)+r*sin(t)) for sx,sy,q in ((1,1,0),(-1,1,1),(-1,-1,2),(1,-1,3)) for t in [q*pi/2+j*pi/16 for j in range(9)]]
-    return lambda P=L:[(cos(a)*(x+dx)-sin(a)*(y+dy),sin(a)*(x+dx)+cos(a)*(y+dy)) for x,y in P]
-def emblem(kind,v,z,shape,mat):
-    if kind=='text':
-        c=bpy.data.curves.new('emblem','FONT'); f=bpy.data.fonts.load(FONT); c.font=f; c.body=v; c.align_x='CENTER'; c.align_y='CENTER'; c.size=1.16 if len(v)==1 else .68; c.offset=0; c.extrude=.045; c.bevel_depth=.022; c.bevel_resolution=4; o=add('emblem',c,z+.067,mat)
-        bpy.context.view_layer.update(); b=[o.matrix_world@__import__('mathutils').Vector(q) for q in o.bound_box]; o.location.x-=(min(p.x for p in b)+max(p.x for p in b))/2; o.location.y-=(min(p.y for p in b)+max(p.y for p in b))/2
-    elif kind=='sparks':
-        for x,y,r in ([(0,0,.70)] if v==1 else [(-.14,-.06,.54),(.32,.34,.28),(.30,-.36,.20)]): solid('emblem',[spark(x,y,r)],z,.05,.03,mat)
-    elif v==1: c=card(-.2,1.4); hole=[(cos(-.2)*x-sin(-.2)*y,sin(-.2)*x+cos(-.2)*y) for x,y in spark(0,0,.30)]; solid('emblem',[c(),hole],z,.05,.02,mat)
+    o=bpy.data.objects.new('emblem',c); o.location.z=z; bpy.context.collection.objects.link(o); c.materials.append(m)
+def leaf(x,y,a,l,w): return [(x+cos(a)*l*t-sin(a)*s*w*sin(pi*t**.8)*l,y+sin(a)*l*t+cos(a)*s*w*sin(pi*t**.8)*l) for s,T in ((1,range(0,25)),(-1,range(23,0,-1))) for t in [i/24 for i in T]]
+def stem(y0,y1,w=.022): return [(-w,y0),(w,y0),(w*.7,y1),(-w*.7,y1)]
+def ring(x,y,r,n=64): return [(x+r*cos(i*2*pi/n),y+r*sin(i*2*pi/n)) for i in range(n)]
+def rrect(w,h,r,a,ox,oy): return [(ox+cos(a)*x-sin(a)*y,oy+sin(a)*x+cos(a)*y) for sx,sy,q in ((1,1,0),(-1,1,1),(-1,-1,2),(1,-1,3)) for t in [q*pi/2+j*pi/16 for j in range(9)] for x,y in [(sx*(w-r)+r*cos(t),sy*(h-r)+r*sin(t))]]
+def emblem(kind,v,m):
+    z=.12
+    if kind=='plant':
+        solid([stem(-.46,[0,-.02,.20,.18][v])],z,m)
+        for y,l in [[(-.06,.44)],[(-.20,.34),(.16,.34)],[(-.26,.32),(.02,.28)]][v-1]:
+            solid([leaf(.02,y,.62,l,.26)],z+.02,m); solid([leaf(-.02,y+(.05 if v>1 else 0),pi-.62,l,.26)],z+.02,m)
+        if v==3:
+            for i in range(5): a=pi/2+i*2*pi/5; solid([leaf(.05*cos(a),.30+.05*sin(a),a,.25,.36)],z+.05,m,.03,.02)
+    elif kind=='shine':
+        R=.42; tilt=lambda P:[(cos(pi/4)*x-sin(pi/4)*y,sin(pi/4)*x+cos(pi/4)*y) for x,y in P]   # 轉 45 度，缺口朝右上
+        bow=lambda k:[(-R*k*sin(pi*i/48),-R*cos(pi*i/48)) for i in range(5,44)]; left=[(-R*sin(pi*i/48),R*cos(pi*i/48)) for i in range(4,45)]
+        if v==1: solid([tilt([(x*1.05,y) for x,y in left]+bow(.42))],z,m)
+        else: solid([ring(0,0,R*.96),tilt([(-x*.72,-y*.72) for x,y in left]+[(-x*.72,-y*.72) for x,y in bow(.5)])],z,m)
+        if v==2:
+            for i in range(9): a=pi/4+i*2*pi/9; solid([rrect(.075,.018,.017,a,.60*cos(a),.60*sin(a))],z,m,.03,.016)
+        else: solid([ring(.20,.20,.085)],z,m); solid([ring(.42,.04,.045)],z,m)
     else:
-        for i,a in enumerate((.42,0,-.42)): solid('emblem',[card(a,1.16,0,.36)() and [(x,y-.40) for x,y in card(a,1.16,0,.36)()]],z+i*.07,.035,.02,mat)
-def studio():
-    s=bpy.context.scene; w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.05,.065,.065,1)
-    for loc,size,e in (((-2.6,3.2,4.5),(3.2,1.1),95),((3.2,1.0,3.6),(.7,3.4),30),((0,-4.2,2.6),(4,.8),14),((.2,.6,7),(1.1,5),34)):
-        l=bpy.data.lights.new('l','AREA'); l.shape='RECTANGLE'; l.size,l.size_y=size; l.energy=e; o=bpy.data.objects.new('l',l); o.location=loc; o.rotation_euler=(-__import__('mathutils').Vector(loc)).to_track_quat('-Z','Y').to_euler(); s.collection.objects.link(o)
-    c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=2.3; o=bpy.data.objects.new('c',c); o.location=(0,-.9,6); o.rotation_euler=(math.atan2(.9,6),0,0); s.collection.objects.link(o); s.camera=o
-    s.render.engine='CYCLES'; s.cycles.samples=48; s.cycles.use_denoising=True; s.render.film_transparent=True; s.render.resolution_x=s.render.resolution_y=384; s.view_settings.view_transform='Standard'
-for i,(shape,col,en,(kind,v)) in MEDALS.items():
+        for i,a in enumerate([-.16] if v==1 else [.40,.02,-.36]): c,s=cos(a),sin(a); q=-.52; solid([rrect(.22,.32,.05,a,-s*(.52 if v>1 else 0),(q+c*.54) if v>1 else 0)]+([rrect(.09,.09,.02,a+pi/4,0,0)] if v==1 else []),z+i*.075,m,.03,.018)
+def scene(col,em,off):
+    bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.16,.19,.18,1)
+    g=(.20,.25,.23); bowl=mat('bowl',g if off else col,.6,emit=.10 if off else .55); deep(bowl,g if off else col,.8 if off else 1); em_m=mat('emblem',(.36,.41,.38) if off else CREAM,.34,0 if off else .35,emit=0 if off else .12)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=48,radius=.93); o=put(bpy.context.object,bowl)   # 只留後半邊，前面看得到裡面
+    for f in list(o.data.polygons): f.select=False
+    import bmesh; b=bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b,geom=[v for v in b.verts if v.co.z>.02],context='VERTS'); b.to_mesh(o.data); b.free()
+    emblem(*em,em_m)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=128,ring_count=64,radius=1); put(bpy.context.object,mat('shell',(.86,.90,.88) if off else (1,1,1),.30 if off else .0,trans=1))
+    bpy.ops.mesh.primitive_torus_add(major_radius=.46,minor_radius=.055,major_segments=96,location=(0,-.97,0),rotation=(pi/2,0,0)); put(bpy.context.object,mat('stand',(.20,.24,.22) if off else BRASS,.5 if off else .25,0 if off else 1))
+    for loc,size,e in (((-2.4,2.8,4.2),(1.5,.9),190),((3.4,.6,2.4),(.5,3),50),((0,-4,3),(4,1),40)):
+        l=bpy.data.lights.new('l','AREA'); l.shape='RECTANGLE'; l.size,l.size_y=size; l.energy=e*(.55 if off else 1); o=bpy.data.objects.new('l',l); o.location=loc; o.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler(); s.collection.objects.link(o)
+    c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=2.2; o=bpy.data.objects.new('c',c); o.location=(0,1.2,6); o.rotation_euler=(-math.atan2(1.22,6),0,0); s.collection.objects.link(o); s.camera=o
+    s.render.engine='CYCLES'; s.cycles.samples=40; s.cycles.use_denoising=True; s.cycles.caustics_refractive=True; s.cycles.max_bounces=10; s.render.film_transparent=True; s.render.resolution_x=s.render.resolution_y=360; s.view_settings.view_transform='Standard'
+for i,(col,em) in MEDALS.items():
     if ONLY and i not in ONLY: continue
-    for off in (False,True):
-        bpy.ops.wm.read_factory_settings(use_empty=True); studio()
-        m=plain((.036,.082,.070),.40) if off else metal(col,.24); face=plain((.018,.044,.037),.55) if off else plain(en,.35,.7) if en else metal(tuple(x*.82 for x in col),.36)
-        solid('plate',[outline(shape,.05)],0,.10,.03,m); solid('enamel',[outline(shape,.13)],.155,.02,.005,face); solid('rim',[outline(shape,.02),outline(shape,.13)],.10,.09,.022,m); emblem(kind,v,.18,shape,m)
-        bpy.context.scene.render.filepath=os.path.join(OUT,i+('_off' if off else '')+'.png'); bpy.ops.render.render(write_still=True)
+    for off in (False,True): scene(col,em,off); bpy.context.scene.render.filepath=os.path.join(OUT,i+('_off' if off else '')+'.png'); bpy.ops.render.render(write_still=True)

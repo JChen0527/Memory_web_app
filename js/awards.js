@@ -1,4 +1,4 @@
-// 成就頁：一面牆的獎牌。要加新的成就，在 list() 多放一筆：{ id 獎牌圖 assets/medal/<id>.webp, t 說明, have, need, act 點了之後 }
+// 成就頁：架子上的一排玻璃珠，達成就擦亮。要加新的成就，在 list() 多放一筆：{ id 玻璃珠的圖 assets/medal/<id>.webp, t 說明, have, need, act 點了之後 }
 import { ENVS } from './world.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 export const list = o => [...ENVS.filter(e => e.lock).map(e => { const [a, need] = o.need(e.id), ready = o.ready(e.id); return { id: e.id, t: e.unit === '天' ? `${need} 個日子放進回憶` : `擦亮 ${need} 次舊的球`, have: o.open(e.id) || ready ? need : Math.min(a, need), need, tip: ready ? '有新場景' : '', act: () => o.look(e.id) }; }),

@@ -3,7 +3,7 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /* 場景清單：新增場景時在這裡加一筆，並放好 assets/<id>_*.webp 和 js/envs.js 的地形。
    store：這個場景的收納空間，圖檔同樣放 assets/<id>_*；沒做就省略，球會直接堆在場景裡。
    lock：還沒解鎖時顯示的條件文字，條件本身由後端 worker/src/unlock.js 判斷。沒有 lock 就是一開始就開放。unit：進度的單位，「還差 3 天」
-   獎牌 assets/medal/<id>.webp（_off 是還沒達成）用 tools/medals/medals.py 做，解鎖卡片的球 assets/ball/<id>.webp 用 tools/medals/ball.py */
+   成就玻璃珠 assets/medal/<id>.webp（_off 是還沒達成）用 tools/medals/medals.py 做，解鎖卡片的球 assets/ball/<id>.webp 用 tools/medals/ball.py */
 export const ENVS = [
   { id: 'forest', name: '樹林', store: { id: 'hollow', name: '神木樹洞' }, kind: 1, stages: ['蒙上水氣', '冒出青苔', '青苔覆蓋', '開出小花'], sound: { rub: [900, .7], amb: [1500, .009], file: 'assets/forest.m4a', vol: .85 } },
   { id: 'city', name: '老家', lock: '在 3 個不同的日子，各放進一段回憶', unit: '天', store: { id: 'shop', name: '柑仔店' }, kind: 0, stages: ['光澤霧了', '開始長鏽', '鏽斑蔓延', '整顆都是鏽'], sound: { rub: [2600, .8], amb: [520, .013], file: 'assets/city.m4a', vol: .8 } },
