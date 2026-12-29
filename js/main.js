@@ -1,4 +1,5 @@
 import { ENVS, POLISH, isOpen, envOf, envId, ageCurve, FULL, lightAt, clamp } from './world.js';
+import { asset } from './asset.js';
 import { api } from './api.js';
 import { sync } from './sync.js';
 import { store, seedOf, encodeGift, decodeGift } from './store.js';
@@ -14,7 +15,7 @@ const $ = id => document.getElementById(id), DAY = 864e5, MASK = 256 * 128, IDS 
 /* ---------- 資料：一顆球 = 名牌 + 裡面的文字、照片、影片 + 待過的地方 ---------- */
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fresh = o => ({ id: uid(), name: '', text: '', from: '', date: '', made: Date.now(), last: Date.now(), polish: 0, hist: [{ env: 'forest', days: 0 }], mask: null, medias: [], sent: [], q: null, ...o });
-const SAMPLE = { 'sample-a': '外婆的豆花', 'sample-b': '第一次看海', 'sample-c': '那場雪' }, PHOTO = { 'sample-a': 'assets/photo.webp' };
+const SAMPLE = { 'sample-a': '外婆的豆花', 'sample-b': '第一次看海', 'sample-c': '那場雪' }, PHOTO = { 'sample-a': asset('assets/photo.webp') };
 // 第一次打開是 0：一顆全新、空的球。放進第一個回憶或收下別人的球之後，它就會不見
 const emptyBall = () => fresh({ name: '空的球', empty: 1 });
 const dropEmpty = () => { balls = balls.filter(b => { if (b.empty) store.del(b.id); return !b.empty; }); };
@@ -78,7 +79,7 @@ async function saveNow() { clearTimeout(saveT); if (gone || !dirty || !cur || gu
 function tick() { if (!cur || !kit || mode === 'inside') return; const d = away(cur); if (d < .0007) return; const h0 = cur.hist; cur.last = Date.now(); cur.hist = grow(h0, d); if (!HOME.includes(mode)) { cur.mask = cur.mask && wearMask(cur.mask, h0, d); return; } if (prog >= 1) { if (dirtOf(cur.hist, 0) > .015) { prog = 0; kit.age(ageCurve(cur.hist.at(-1).days)); } } else if (cur.mask || prog > 0) { { const k = keepOf(h0, kit.progress(), d); kit.regrow(m => fade(m, k, d)); } prog = kit.progress(); } kit.set({ ball: skinOf(cur.hist) }); }
 
 /* ---------- 場景切換 ---------- */
-const img = {}; for (const k of ['aux', 'rust', 'rust_h', 'snow', 'snow_h', 'salt', 'salt_h', 'sand', 'sand_h', 'ivy', 'ivy_h']) img['skin_' + k] = `assets/skin_${k}.webp?v=3`; for (const e of IDS) img[e + '_panoin'] = `assets/${e}_panoin.webp?v=3`; for (const e of [...IDS, 'room', 'gray', ...ENVS.flatMap(e => e.store ? [e.store.id] : [])]) for (const [k, x] of [['amb', 'webp'], ['alb', 'webp'], ['nrm', 'webp'], ['ind', 'webp'], ['pano', 'webp'], ['z', 'png'], ['sdf', 'bin'], ['cast', 'bin']]) img[e + '_' + k] = `assets/${e}_${k}.${x}?v=3`; // 場景重做過，換網址才不會用到手機裡的舊檔
+const img = {}; for (const k of ['aux', 'rust', 'rust_h', 'snow', 'snow_h', 'salt', 'salt_h', 'sand', 'sand_h', 'ivy', 'ivy_h']) img['skin_' + k] = asset(`assets/skin_${k}.webp`); for (const e of IDS) img[e + '_panoin'] = asset(`assets/${e}_panoin.webp`); for (const e of [...IDS, 'room', 'gray', ...ENVS.flatMap(e => e.store ? [e.store.id] : [])]) for (const [k, x] of [['amb', 'webp'], ['alb', 'webp'], ['nrm', 'webp'], ['ind', 'webp'], ['pano', 'webp'], ['z', 'bin'], ['sdf', 'bin'], ['cast', 'bin']]) img[e + '_' + k] = asset(`assets/${e}_${k}.${x}`);
 // 還沒做收納空間的場景，球就直接堆在場景裡
 async function go(m, msg, calm = 220) { busy = true; const e = m === 'room' && at !== 'all' && at !== HOLD && envOf(at), to = m !== 'room' ? m : at === HOLD ? HOLD : e ? e.store?.id || e.id : m; kit.opt.pile = m === 'room'; const t = setTimeout(() => { $('loadmsg').textContent = msg || '正在走過去'; $('load').classList.remove('off'); }, calm); try { await kit.go(to); mode = m; cleaning = false; } catch (e) { console.error(e); toast('場景沒有載入成功，請確認網路後再試一次'); } finally { clearTimeout(t); $('load').classList.add('off'); busy = false; } view(); }
 const ballOpt = b => ({ name: b.name, seed: seedOf(b.id), ...skinOf(b.hist), ...(b.q ? { q: b.q } : {}), ...(b.p ? { p: b.p } : {}) });
@@ -104,6 +105,10 @@ $('setFull').onclick = $('bFull').onclick = fsGo; document.addEventListener('ful
 /* 清潔：球停在畫面中央，球上摸是清潔，球外拖曳是旋轉 */
 let cleaning = false;
 const glowUI = () => { const b = $('setGlow'); b.className = pref.glow ? 'sw on' : 'sw'; b.setAttribute('aria-checked', pref.glow); };
+const ecoUI = () => { const b = $('setEco'); b.className = pref.eco ? 'sw on' : 'sw'; b.setAttribute('aria-checked', pref.eco); };
+$('setEco').onclick = () => { pref.eco = !pref.eco; kit.eco(pref.eco); ecoUI(); };
+// 有視窗蓋在上面時，後面的 3D 先停在最後一格；關掉就繼續
+const hush = () => kit?.hush(!!document.querySelector('dialog[open]')); new MutationObserver(hush).observe(document.body, { attributes: true, attributeFilter: ['open'], subtree: true });
 $('setGlow').onclick = () => { pref.glow = kit.opt.glow = !pref.glow; glowUI(); };
 function setClean(v) { if (v && isHeld(cur)) return needKey(cur); if (busy || cleaning === v || !HOME.includes(mode)) return; cleaning = v; left = ''; snap = null; kit.clean(v); hint(''); if (!v) { pull(); save(); } view(); }
 $('bClean').onclick = $('gClean').onclick = () => setClean(true); $('cleanEnd').onclick = () => setClean(false); $('bKey').onclick = $('gKey').onclick = () => needKey(cur);
@@ -131,7 +136,7 @@ const foilsOf = b => Object.entries(sync.foils(b.id)).filter(([i, k]) => k && b.
 const cardsOf = () => balls.flatMap(b => foilsOf(b).map(([i, k]) => ({ k, ball: b, file: b.medias[i], dirt: dirtNow(b) })));
 function foilUI() { const n = `${new Set(cardsOf().map(c => c.k)).size}/${FOIL.length - 1}`; $('foilN').textContent = `${n} 種`; }
 // 收集櫃：管理員每一種都多一張預設圖片的樣張，不算進收集數
-let fromSet = false; function openCase(set) { fromSet = set; kit.motion().catch(() => { }); /* iPhone 要在點擊時才能問 */ if (set) $('dSet').close(); kit.nap(true); cabinet.open({ names: FOIL, cards: [...cardsOf(), ...sync.user?.admin ? FOIL.slice(1).map((_, i) => ({ k: i + 1, sample: 1, file: 'assets/photo.webp' })) : []], tilt: () => kit.lean, see: async b => { fromSet = false; $('dFoil').close(); if (busy) return; if (mode !== 'room') pull(); await openBall(b); } }); }
+let fromSet = false; function openCase(set) { fromSet = set; kit.motion().catch(() => { }); /* iPhone 要在點擊時才能問 */ if (set) $('dSet').close(); kit.nap(true); cabinet.open({ names: FOIL, cards: [...cardsOf(), ...sync.user?.admin ? FOIL.slice(1).map((_, i) => ({ k: i + 1, sample: 1, file: asset('assets/photo.webp') })) : []], tilt: () => kit.lean, see: async b => { fromSet = false; $('dFoil').close(); if (busy) return; if (mode !== 'room') pull(); await openBall(b); } }); }
 const lockable = ENVS.filter(e => e.lock); let lockMoved = false;
 function lockUI() { const s = shut(); $('lockList').replaceChildren(...lockable.map(e => { const d = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span'), b = document.createElement('button'), off = s.includes(e.id); d.className = 'lockRow'; n.textContent = e.name; t.textContent = off ? '上鎖中' : '已打開'; b.type = 'button'; b.dataset.id = e.id; b.textContent = off ? '解鎖' : '上鎖'; b.setAttribute('aria-label', `${b.textContent}${e.name}`); d.append(n, t, b); return d; })); $('lockNone').disabled = !s.length; $('lockAll').disabled = s.length === lockable.length; }
 function setShut(a, back) { if (!sync.user?.admin) return; try { localStorage.ml_shut = JSON.stringify(a); } catch { toast('這個瀏覽器記不住設定'); return; } for (const e of lockable) if (sync.fog.includes(e.id)) sync.cleared(e.id); readOpen(); sceneUI(); lockUI(); lockMoved = true; if (back) $('lockList').querySelector(`[data-id="${back}"]`)?.focus({ preventScroll: true }); }
@@ -173,7 +178,7 @@ function toast(t) { const e = $('toast'); hint(''); e.textContent = t; try { if 
 const isFog = e => sync.fog.includes(e.id), chip = e => isOpen(e.id, opened) ? `<button data-p="${e.id}">${e.name}<small></small></button>` : `<button class="locked${isFog(e) ? ' ready' : ''}" type="button" data-lock="${e.id}">未知<small>${isFog(e) ? '擦開它' : '未解鎖'}</small></button>`;
 function sceneUI() { // 數字只代表放了幾顆，沒解鎖的不顯示數字；進度在成就頁
   $('places').innerHTML = `<button data-p="all">我的最愛<small></small></button><button data-p="${HOLD}" id="pHold" hidden>寄放<small></small></button>` + ENVS.map(chip).join('');
-  $('nEnv').innerHTML = ENVS.map(e => !isOpen(e.id, opened) ? `<button type="button" class="locked" data-need="${e.id}"><i class="unknown" aria-hidden="true">？</i><span>未知<small>未解鎖</small></span></button>` : `<label><input type="radio" name="env" value="${e.id}"><img src="assets/thumb/${e.id}.webp" alt=""><span>${e.name}<small></small></span></label>`).join('');
+  $('nEnv').innerHTML = ENVS.map(e => !isOpen(e.id, opened) ? `<button type="button" class="locked" data-need="${e.id}"><i class="unknown" aria-hidden="true">？</i><span>未知<small>未解鎖</small></span></button>` : `<label><input type="radio" name="env" value="${e.id}"><img src="${asset(`assets/thumb/${e.id}.webp`)}" alt="" loading="lazy"><span>${e.name}<small></small></span></label>`).join('');
 } sceneUI(); const placeStrip = strip($('places')), envStrip = strip($('nEnv'));
 addEventListener('click', e => { const t = e.target.closest?.('[data-lock]')?.dataset.lock, n = e.target.closest?.('[data-need]')?.dataset.need; if (t && !busy) openLock(t); if (n) toast(sync.fog.includes(n) ? '先到「所有回憶」把霧擦開' : `${envOf(n).lock}，就會打開`); });
 let tod = null; const nowTod = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
@@ -192,7 +197,7 @@ const foldTime = f => { $('panel').classList.toggle('fold', f); $('bFold').textC
 $('bFold').onclick = () => foldTime(!$('panel').classList.contains('fold')); { let f = '1'; try { f = localStorage.getItem('ml_fold') ?? '1'; } catch { } foldTime(f !== '0'); }
 $('bSound').onclick = () => { audio.start(envOf(cur.hist.at(-1).env)); const on = audio.toggle(); $('bSound').setAttribute('aria-pressed', on); toast(on ? '聲音打開了' : '聲音關掉了'); };
 /* 設定：定位重設、動作感應。網頁只用得到動作感應器，不需要 GPS、相機或麥克風 */
-const pref = { get sense() { try { return localStorage.getItem('ml_sense') !== '0'; } catch { return true; } }, get glow() { try { return localStorage.getItem('ml_glow') !== '0'; } catch { return true; } }, set glow(v) { try { localStorage.setItem('ml_glow', v ? '1' : '0'); } catch { } }, set sense(v) { try { localStorage.setItem('ml_sense', v ? '1' : '0'); } catch { } }, memName: '', get name() { try { return localStorage.getItem('ml_name') || this.memName; } catch { return this.memName; } }, set name(v) { this.memName = v; try { localStorage.setItem('ml_name', v); } catch { } } };
+const pref = { get sense() { try { return localStorage.getItem('ml_sense') !== '0'; } catch { return true; } }, get glow() { try { return localStorage.getItem('ml_glow') !== '0'; } catch { return true; } }, get eco() { try { return localStorage.getItem('ml_eco') === '1'; } catch { return false; } }, set eco(v) { try { localStorage.setItem('ml_eco', v ? '1' : '0'); } catch { } }, set glow(v) { try { localStorage.setItem('ml_glow', v ? '1' : '0'); } catch { } }, set sense(v) { try { localStorage.setItem('ml_sense', v ? '1' : '0'); } catch { } }, memName: '', get name() { try { return localStorage.getItem('ml_name') || this.memName; } catch { return this.memName; } }, set name(v) { this.memName = v; try { localStorage.setItem('ml_name', v); } catch { } } };
 /* 音量：環境聲和音效分開調 */
 for (const [id, k, d] of [['volAmb', 'amb', 40], ['volFx', 'fx', 50]]) {
   const el = $(id), out = $(id + 'N'), show = () => { out.textContent = el.value === '0' ? '靜音' : el.value + '%'; el.setAttribute('aria-valuetext', out.textContent); audio.volume(k, +el.value); }; let v = null; try { v = localStorage.getItem('ml_' + id); } catch { } el.value = v ?? d; show();
@@ -239,7 +244,7 @@ const BACK = { linked: '連結好了，之後兩種方式都能登入', taken: '
 const film = $('lgFilm'), WIDE = matchMedia('(orientation:landscape) and (min-width:560px)');
 function intro() {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches || navigator.connection?.saveData) return;
-  const src = `assets/intro/${WIDE.matches ? 'l' : 'p'}.${film.canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4'}`; if (film.dataset.at === src) return; film.dataset.at = src; film.hidden = false; film.muted = true; const go = u => { if (film.dataset.at !== src) return; film.src = u; film.play().catch(() => { }); };
+  const src = asset(`assets/intro/${WIDE.matches ? 'l' : 'p'}.${film.canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4'}`); if (film.dataset.at === src) return; film.dataset.at = src; film.hidden = false; film.muted = true; const go = u => { if (film.dataset.at !== src) return; film.src = u; film.play().catch(() => { }); };
   if ('GestureEvent' in window) fetch(src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => go(URL.createObjectURL(b))).catch(() => { }); else go(src); // Safari 只播能分段下載的影片，網站主機不支援，所以先整支抓下來
 }
 film.addEventListener('playing', () => { film.classList.add('on'); setTimeout(() => $('dLogin').open && film.classList.contains('on') && kit?.nap(true), 900); }); film.addEventListener('error', () => { film.classList.remove('on'); film.hidden = true; kit?.nap(false); });
@@ -280,7 +285,7 @@ function senseUI(wait) {
   if (live) { const d = $('level').firstElementChild.style; d.setProperty('--x', s.tilt[0]); d.setProperty('--y', -s.tilt[1]); }
 }
 let senseWait = false;
-$('bSet').onclick = () => { senseUI(); foilUI(); glowUI(); $('setNameN').textContent = pref.name; $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
+$('bSet').onclick = () => { senseUI(); foilUI(); glowUI(); ecoUI(); $('setNameN').textContent = pref.name; $('dSet').showModal(); clearInterval(senseT); senseT = setInterval(() => $('dSet').open ? senseUI(senseWait) : clearInterval(senseT), 80); };
 $('setPos').onclick = () => { kit.recenter(); $('dSet').close(); save(); toast('定位重設好了'); };
 $('setSense').onclick = async () => {
   if (kit.sensor.on && kit.sensor.seen) { pref.sense = false; kit.sense(false); senseUI(); return; }
@@ -295,7 +300,7 @@ let picked = []; const openNew = () => { const I = [...document.querySelectorAll
   const ok = I.filter(i => !i.disabled); if (!ok.length) return toast(`每個空間最多 ${ROOM} 顆，都滿了。先到所有回憶裡刪掉一顆`); (ok.find(i => mode === 'room' && i.value === at) || ok.find(i => i.value === was) || ok[0]).checked = true; if (cur?.empty && cur.name !== '空的球' && !$('nName').value) $('nName').value = cur.name; setStep(1); plate(); $('dNew').showModal(); }; $('bNew').onclick = openNew;
 /* 三步：寫下、附檔案和日期、選地方。名牌邊打邊看 */
 let step = 1; const TITLE = ['寫下這段回憶', '加上照片和日期', '放在哪裡'], plate = () => { const n = $('nName').value.trim(); $('nPlate').firstElementChild.textContent = n || '名牌預覽'; $('nPlate').classList.toggle('blank', !n); for (const [i, c, m] of [['nName', 'nNameC', 8], ['nText', 'nTextC', 100]]) { const k = $(i).value.length; $(c).textContent = `${k}/${m}`; $(c).classList.toggle('full', k >= m); } };
-function setStep(n) { step = n; for (const d of document.querySelectorAll('[data-step]')) d.hidden = +d.dataset.step !== n; $('nStep').textContent = `第 ${n} 步，共 3 步`; $('dNewT').textContent = TITLE[n - 1]; $('nPrev').textContent = n === 1 ? '再想想' : '上一步'; $('nNext').hidden = n === 3; $('nGo').hidden = n !== 3; document.querySelector('.steps').scrollTop = 0; if (n === 3) envStrip.show(document.querySelector('#nEnv :checked')?.parentElement, true); }
+function setStep(n) { step = n; for (const i of $('nEnv').querySelectorAll('img')) i.loading = 'eager'; /* 選場景的圖等真的要新增時才下載 */ for (const d of document.querySelectorAll('[data-step]')) d.hidden = +d.dataset.step !== n; $('nStep').textContent = `第 ${n} 步，共 3 步`; $('dNewT').textContent = TITLE[n - 1]; $('nPrev').textContent = n === 1 ? '再想想' : '上一步'; $('nNext').hidden = n === 3; $('nGo').hidden = n !== 3; document.querySelector('.steps').scrollTop = 0; if (n === 3) envStrip.show(document.querySelector('#nEnv :checked')?.parentElement, true); }
 function next() { if (step === 1) for (const i of ['nName', 'nText']) if (!$(i).value.trim()) { $(i).value = ''; $(i).setCustomValidity(i === 'nName' ? '先在名牌上寫幾個字' : '留一句話給以後的自己'); $(i).reportValidity(); return false; } if (step === 2 && !readDate()) { toast('日期請選完年、月、日，或三個都留空'); return false; } if (step < 3) { setStep(step + 1); $('dNewT').focus({ preventScroll: true }); } return true; }
 $('nNext').onclick = next; $('nPrev').onclick = () => step === 1 ? $('dNew').close() : setStep(step - 1); $('nName').oninput = () => { $('nName').setCustomValidity(''); plate(); }; $('nText').oninput = () => { $('nText').setCustomValidity(''); plate(); }; $('nName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('nText').focus(); } };
 const opts = (el, t, a, b, d) => { const was = el.value, L = [`<option value="">${t}</option>`]; for (let i = a; i !== b + d; i += d) L.push(`<option value="${i}">${i} ${t}</option>`); el.innerHTML = L.join(''); el.value = was; if (el.selectedIndex < 0) el.value = ''; };
@@ -413,6 +418,6 @@ if (!window.__gate) (async () => {
   await store.init(); balls = (await store.all()).map(migrate);
   balls = balls.filter(b => { const demo = SAMPLE[b.id] && b.name === SAMPLE[b.id]; if (demo) store.del(b.id); return !demo; }); if (!balls.length) balls = [emptyBall()]; // 舊版附的示範球收掉，改過名字的留著
   const own = balls.filter(b => !b.sample), due = own.filter(b => dirtNow(b) > .25).sort((a, b) => dirtNow(b) - dirtNow(a))[0], sent = readGift(inbox.read()), had = sent && gotIt(sent), g = had ? null : sent; let b = had || due || own.at(-1) || balls.at(-1); if (had) { inbox.clear(); setTimeout(() => toast('這段記憶已經收下了'), 1500); } if (g) { b = giftBall(g); asGuest(b, null); }
-  const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), sense: pref.sense, glow: pref.glow, ...o, on: (ev, v, w) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v, w) }); if (!kit) no(new Error('no webgl2')); });
+  const o = stageBall(b); await new Promise((ok, no) => { kit = window.MoliangKit.mount(gl, { mode: o.home, img, envs: window.MoliangEnvs, overlay: $('fx'), sense: pref.sense, glow: pref.glow, eco: pref.eco, ...o, on: (ev, v, w) => ev === 'ready' ? ok() : ev === 'fail' ? no(new Error('kit')) : onKit(ev, v, w) }); if (!kit) no(new Error('no webgl2')); }); hush();
   mode = o.home; view(); hint(g ? '有人分享了一段記憶給你' : dirtOf(cur.hist, prog) > .1 ? '拖曳可以丟，按清潔擦亮它' : cur.empty ? '' : '輕點球走進去，拖曳可以抓起來丟'); await account(); pastFirsts(); hello(); window.__ok = true; window.__ml = { get kit() { return kit; }, get cur() { return cur; }, get mode() { return mode; }, get prog() { return prog; }, set tod(v) { tod = v; ui(); }, lock(id, why) { if (why) envOf(id).lock = why; opened = why ? opened.filter(x => x !== id) : [...opened, id]; sceneUI(); return openBall(cur); } }; $('load').classList.add('off');
 })().catch(e => { console.error(e); fail(); });

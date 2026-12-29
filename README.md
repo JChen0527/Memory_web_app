@@ -69,6 +69,8 @@ npm run deploy     # 部署到 Cloudflare
 ## 成就與場景
 - `js/awards.js`：成就頁。要加新成就，在 `groups()` 多放一筆，玻璃珠用 `tools/medals/medals.py` 做（珠色、圖案、玻璃、銅座分層），放在 `assets/medal/`
 - `js/fog.js`：解鎖卡片；卡片上的球在 `assets/ball/`，由 `tests/browser/cutout.cjs` 和 `tools/medals/ball.py` 產生
+- 上線版本由 `scripts/build.mjs` 產生：深度圖 `*_z.png` 轉成較小的無損 `.bin`（`scripts/depth.mjs`，`node tests/depth.mjs` 檢查數字完全一樣），每個 `assets/` 檔案的網址帶內容代碼，手機存 30 天。程式裡用到 `assets/` 一律包 `asset()`（`js/asset.js`）
+- 省電：`tools/kit/calm.py`。視窗蓋著時 3D 停住（`kit.hush`）、資料沒變不重傳、手機拿穩就休息、省電模式（`kit.eco`）。`tests/browser/load.cjs` 量負擔，`same.cjs` 比對改版前後的畫面
 - `js/hits.js`：碰撞聲，每種地面一行，分成重量、撞擊、碎屑、餘音四層，在瀏覽器裡合成，沒有用到錄音
 - 選擇圖和解鎖圖（`assets/thumb/`）：`tools/scenes/shot.py` → `tests/browser/shot.cjs` → `tools/scenes/thumb2.py`
 - 新手成就：`worker/src/unlock.js` 的 `FIRSTS`，介面文字在 `js/main.js` 的 `FIRST` 和 `js/awards.js` 的 `HOW`

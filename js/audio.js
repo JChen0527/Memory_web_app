@@ -1,4 +1,5 @@
 // 摩擦、碰撞、風鈴聲即時合成；樹林和老家的環境聲是錄音（出處見 README）
+import { asset } from './asset.js';
 import { hitWave } from './hits.js';
 let ac, rub, rubF, amb, ambF, master, ambBus, fxBus, on = true;
 // 音量 0 到 100，用平方換算，聽起來比較平均
@@ -9,7 +10,7 @@ const waves = {}, hitAt = {};
 const wave = kind => { const L = waves[kind] ||= []; if (L.length < 4) { const w = hitWave(kind, ac.sampleRate), b = ac.createBuffer(1, w.length, ac.sampleRate); b.copyToChannel(w, 0); L.push(b); } return L; };
 const warm = kinds => { const next = () => { const k = kinds.find(x => x && (waves[x]?.length || 0) < 4); if (k) { wave(k); setTimeout(next, 120); } }; setTimeout(next, 300); }; // 進場景時趁空檔先做好，碰到時才不會頓
 let bed = null, bedId = '', duckV = 1; const bufs = {};
-const loadBed = async u => bufs[u] ||= fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { delete bufs[u]; return null; });
+const loadBed = async u => bufs[u] ||= fetch(asset(u)).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { delete bufs[u]; return null; });
 async function playBed(e) {
   const id = e.sound.file || ''; if (id === bedId) return; bedId = id; const t = ac.currentTime; if (bed) { const o = bed; bed = null; clearInterval(o.iv); o.g.gain.setTargetAtTime(0, t, .5); setTimeout(() => { o.src.forEach(s => { try { s.stop(); } catch { } }); o.g.disconnect(); }, 3000); }
   if (!id) return; const b = await loadBed(id); if (!b) { if (bedId === id) bedId = ''; return; } if (bedId !== id) return;

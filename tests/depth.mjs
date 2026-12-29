@@ -1,0 +1,5 @@
+// 深度圖轉檔前後，每個數字都要一樣。用瀏覽器裡那份解碼程式來讀
+import { readFileSync, readdirSync } from 'node:fs'; import { readPng } from '../scripts/depth.mjs';
+const kit = readFileSync('js/moliang-kit.js', 'utf8'), a = kit.indexOf('const readZ='), b = kit.indexOf('const load=', a), readZ = Function('fetch', kit.slice(a, b) + ';return readZ')(async u => new Response(readFileSync(u))); let bad = 0, was = 0, now = 0;
+for (const f of readdirSync('assets').filter(f => /_z\.png$/.test(f))) { const p = readFileSync('assets/' + f), { w, h, o } = readPng(p), u = 'dist/assets/' + f.replace('.png', '.bin'), r = await readZ(u); let d = r.width !== w || r.height !== h ? 1 : 0; for (let i = 0; i < w * h; i++) if (o[i * 3] !== r.data[i * 4] || o[i * 3 + 1] !== r.data[i * 4 + 1] || r.data[i * 4 + 2] || r.data[i * 4 + 3] !== 255) d++; was += p.length; now += readFileSync(u).length; if (d) { bad++; console.log('不同', f, d); } }
+console.log('depth', bad ? 'FAIL' : 'same', (was >> 10) + 'KB ->', (now >> 10) + 'KB'); process.exit(bad ? 1 : 0);
