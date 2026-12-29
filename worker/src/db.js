@@ -3,6 +3,7 @@ import { box, random, rewrap } from './crypto.js';
 import { Fail } from './http.js';
 import { sniff, strip } from './media.js';
 import { draw } from './foil.js';
+import * as share from './share.js';
 import { deed, earn, first, FIRSTS, progress, RULES } from './unlock.js';
 export const LIMIT = { balls: 200, file: 20 * 1048576, user: 100 * 1048576, site: 9 * 1073741824 };
 const ID = /^[\w-]{3,40}$/, ENVS = ['forest', ...Object.keys(RULES)], fin = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
@@ -39,10 +40,17 @@ export async function open(env, user) {
       const r = await D.batch([bump, q]); if (r[1].meta.changes === 1) { const did = deed(id, d, old, now); return { rev: o.rev + 1, now, ...did && { unlock: await earn(D, uid, did, now, isAdmin(env, uid)) } }; }
       const x = await one(id); if (x) throw new Fail(409, 'conflict', { ball: await show(x, await files(id)) }); throw o.rev === 0 ? new Fail(409, 'too_many') : new Fail(404, 'not_found');
     },
-    async remove(id) { ballId(id); const r = await D.batch([bump, D.prepare("UPDATE balls SET deleted = 1, content = '', state = '', rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), updated = ?3 WHERE user_id = ?1 AND id = ?2 AND deleted = 0").bind(uid, id, Date.now())]); if (!r[1].meta.changes) throw new Fail(404, 'not_found'); await drop((await D.prepare('SELECT * FROM media WHERE user_id = ? AND ball_id = ?').bind(uid, id).all()).results); },
+    async remove(id) { ballId(id); const r = await D.batch([bump, D.prepare("UPDATE balls SET deleted = 1, content = '', state = '', rev = rev + 1, seq = (SELECT seq FROM users WHERE id = ?1), updated = ?3 WHERE user_id = ?1 AND id = ?2 AND deleted = 0").bind(uid, id, Date.now())]); if (!r[1].meta.changes) throw new Fail(404, 'not_found'); await D.prepare('DELETE FROM shares WHERE user_id = ? AND ball_id = ?').bind(uid, id).run(); await drop((await D.prepare('SELECT * FROM media WHERE user_id = ? AND ball_id = ?').bind(uid, id).all()).results); },
     async attach(id, slot, type, data) {
       ballId(id); if (!Number.isInteger(slot) || slot < 0 || slot > 4) throw new Fail(400, 'bad_slot'); if (!data.length || !sniff(data).includes(type)) throw new Fail(415, 'bad_type'); if (!strip(data, type)) throw new Fail(415, 'bad_file');
-      const n = data.length, foil = await draw(env, uid, type, data), mid = random(16), r2 = `m/${random(24)}`, x = await one(id); if (!x || x.deleted) throw new Fail(404, 'not_found');
+      const x = await one(id); if (!x || x.deleted) throw new Fail(404, 'not_found'); return this.stow(id, slot, type, data, (await b.open(x.content, 'c:' + id)).gift ? 0 : await draw(env, uid, type, data)); // 收到的回憶不抽閃卡，不然兩個帳號互傳就能一直抽
+    },
+    async share(id) { return share.make(D, uid, ballId(id), Date.now()); },
+    async copy(id, slot, o) { // 收下別人的分享：後端直接複製一份，手機不用再上傳
+      ballId(id); if (!Number.isInteger(slot) || slot < 0 || slot > 4) throw new Fail(400, 'bad_slot'); const x = await one(id); if (!x || x.deleted) throw new Fail(404, 'not_found'); const f = await share.file(env, o.t, o.id); return this.stow(id, slot, f.type, await f.bytes(), 0);
+    },
+    async stow(id, slot, type, data, foil) {
+      const n = data.length, mid = random(16), r2 = `m/${random(24)}`;
       const site = await D.prepare("UPDATE totals SET v = v + ?1 WHERE k = 'bytes' AND v + ?1 <= ?2").bind(n, LIMIT.site).run(); if (!site.meta.changes) throw new Fail(507, 'site_full');
       const mine = await D.prepare('UPDATE users SET bytes = bytes + ?1 WHERE id = ?2 AND bytes + ?1 <= ?3').bind(n, uid, LIMIT.user).run(); if (!mine.meta.changes) { await D.prepare("UPDATE totals SET v = v - ? WHERE k = 'bytes'").bind(n).run(); throw new Fail(413, 'quota'); }
       try { await env.FILES.put(r2, data, { ssecKey: await b.file() }); const w = await D.batch([bump, D.prepare('INSERT INTO media (id, user_id, ball_id, slot, r2, type, size, made, foil) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE EXISTS (SELECT 1 FROM balls WHERE user_id = ?2 AND id = ?3 AND deleted = 0)').bind(mid, uid, id, slot, r2, type, n, Date.now(), foil), D.prepare('UPDATE balls SET seq = (SELECT seq FROM users WHERE id = ?1) WHERE user_id = ?1 AND id = ?2').bind(uid, id)]); if (!w[1].meta.changes) throw new Fail(404, 'not_found'); }
@@ -51,7 +59,7 @@ export async function open(env, user) {
     },
     async file(mid) { const r = await D.prepare('SELECT r2, type, size FROM media WHERE id = ? AND user_id = ?').bind(mid, uid).first(); if (!r) throw new Fail(404, 'not_found'); const f = await env.FILES.get(r.r2, { ssecKey: await b.file() }); if (!f) throw new Fail(404, 'not_found'); return { body: f.body, type: r.type, size: r.size }; },
     async detach(mid) { const r = await D.prepare('SELECT * FROM media WHERE id = ? AND user_id = ?').bind(mid, uid).first(); if (!r) throw new Fail(404, 'not_found'); await drop([r]); await D.batch([bump, D.prepare('UPDATE balls SET seq = (SELECT seq FROM users WHERE id = ?1) WHERE user_id = ?1 AND id = ?2').bind(uid, r.ball_id)]); },
-    async destroy() { const r = (await D.prepare('SELECT r2, size FROM media WHERE user_id = ?').bind(uid).all()).results; for (let i = 0; i < r.length; i += 50) await D.batch(r.slice(i, i + 50).map(x => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(x.r2, x.size))); await D.batch(['media', 'balls', 'deeds', 'unlocks', 'sessions', 'identities', 'logins', 'events'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)).concat(D.prepare('DELETE FROM users WHERE id = ?').bind(uid))); await sweep(env, r.map(x => x.r2)); }
+    async destroy() { const r = (await D.prepare('SELECT r2, size FROM media WHERE user_id = ?').bind(uid).all()).results; for (let i = 0; i < r.length; i += 50) await D.batch(r.slice(i, i + 50).map(x => D.prepare('INSERT OR IGNORE INTO trash VALUES (?,?)').bind(x.r2, x.size))); await D.batch(['shares', 'media', 'balls', 'deeds', 'unlocks', 'sessions', 'identities', 'logins', 'events'].map(t => D.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)).concat(D.prepare('DELETE FROM users WHERE id = ?').bind(uid))); await sweep(env, r.map(x => x.r2)); }
   };
 }
 export async function sweep(env, only) { // 真的刪掉檔案後才把容量還回去

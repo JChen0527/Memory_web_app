@@ -1,5 +1,5 @@
 // 舊網址放入三種媒體 → 備份 → 新網址還原 → 逐位元比對，再試壞掉與惡意的檔案
-const http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '../..');
+const http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '../../dist');
 module.exports = async ({ p, c, log, S, ev, wait }) => {
   const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : d); }); }).listen(0);
   const OLD = 'http://localhost:' + srv.address().port + '/';

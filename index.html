@@ -62,8 +62,9 @@
   <blockquote id="sText" class="kai"></blockquote>
   <label for="sFrom">你的署名</label><input id="sFrom" maxlength="20" autocomplete="off" placeholder="最後才會出現">
   <p id="sAge"></p>
-  <p class="note">分享的是分身，你的這顆會留著。名牌和文字會送過去，照片、影片和聲音不會。分享後收不回來，拿到的人都能看。</p>
-  <div class="end"><button type="button" class="line" data-close>再想想</button><button type="button" class="line" id="sPrev">預覽</button><button class="gold" id="sCopy">分享</button></div>
+  <p id="sWith" role="status"></p>
+  <p class="note">分享的是分身，你的這顆會留著。拿到連結的人登入後都能看，收下後就是對方的，收不回來。</p>
+  <div class="end"><button type="button" class="line" data-close>再想想</button><button type="button" class="line" id="sPrev">預覽</button><button type="button" class="gold" id="sAgain" hidden>再試一次</button><button class="gold" id="sCopy">分享</button></div>
   <textarea id="sOut" readonly hidden rows="3" aria-label="送球代碼"></textarea><p id="sLog" class="note"></p></form></dialog>
 
 <dialog id="dName"><form id="fName"><h2 class="kai">改名牌</h2><label for="mName">鐵牌上的字</label><input id="mName" maxlength="8" autocomplete="off" required><div class="end"><button type="button" class="line" data-close>再想想</button><button class="gold">釘上去</button></div></form></dialog>

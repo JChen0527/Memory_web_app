@@ -71,6 +71,7 @@ npm run deploy     # 部署到 Cloudflare
 - `js/fog.js`：解鎖卡片；卡片上的球在 `assets/ball/`，由 `tests/browser/cutout.cjs` 和 `tools/medals/ball.py` 產生
 - 上線版本由 `scripts/build.mjs` 產生：深度圖 `*_z.png` 轉成較小的無損 `.bin`（`scripts/depth.mjs`，`node tests/depth.mjs` 檢查數字完全一樣），每個 `assets/` 檔案的網址帶內容代碼，手機存 30 天。程式裡用到 `assets/` 一律包 `asset()`（`js/asset.js`）
 - 省電：`tools/kit/calm.py`。視窗蓋著時 3D 停住（`kit.hush`）、資料沒變不重傳、手機拿穩就休息、省電模式（`kit.eco`）。`tests/browser/load.cjs` 量負擔，`calm.cjs` 測停住與恢復，`same.cjs` 比對改版前後的畫面
+- 分享：文字在連結裡；照片、影片、聲音放在雲端，連結帶一把 30 天有效的鑰匙（`worker/src/share.js`，資料庫只存雜湊）。原主刪掉球，鑰匙就失效；收下時後端直接複製一份（`tests/browser/share.cjs`、`share2.cjs`）
 - `js/hits.js`：碰撞聲，每種地面一行，分成重量、撞擊、碎屑、餘音四層，在瀏覽器裡合成，沒有用到錄音
 - 選擇圖和解鎖圖（`assets/thumb/`）：`tools/scenes/shot.py` → `tests/browser/shot.cjs` → `tools/scenes/thumb2.py`
 - 新手成就：`worker/src/unlock.js` 的 `FIRSTS`，介面文字在 `js/main.js` 的 `FIRST` 和 `js/awards.js` 的 `HOW`

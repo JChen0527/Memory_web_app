@@ -3,7 +3,9 @@ import * as auth from './auth.js';
 import * as session from './session.js';
 import { open, sweep, LIMIT } from './db.js';
 import { ready } from './schema.js';
+import * as share from './share.js';
 const FRESH = 5 * 6e4;
+const send = f => new Response(f.body, { headers: { ...HEAD, 'Content-Type': f.type, 'Content-Length': f.size, 'Content-Disposition': 'attachment' } });
 async function limit(rl, key) { if (rl && !(await rl.limit({ key })).success) throw new Fail(429, 'slow_down'); }
 export function makeApp(P = auth.PROVIDERS) {
   async function route(req, env) {
@@ -32,11 +34,14 @@ export function makeApp(P = auth.PROVIDERS) {
       if (is('PUT', 2)) return json(await db.put(b, await body(req))); if (is('DELETE', 2)) { await db.remove(b); return json({ ok: true }); }
       if (is('POST', 4) && c === 'media') return json(await db.attach(b, Number(d), (req.headers.get('Content-Type') || '').split(';')[0], await read(req, LIMIT.file)), 201);
     }
-    if (a === 'media') { if (is('GET', 2)) { const f = await db.file(b); return new Response(f.body, { headers: { ...HEAD, 'Content-Type': f.type, 'Content-Length': f.size, 'Content-Disposition': 'attachment' } }); } if (is('DELETE', 2)) { await db.detach(b); return json({ ok: true }); } }
+    if (a === 'balls' && is('POST', 3) && c === 'share') return json(await db.share(b), 201);
+    if (a === 'balls' && is('POST', 4) && c === 'copy') return json(await db.copy(b, Number(d), await body(req, 500)), 201);
+    if (a === 'shares') { const t = req.headers.get('X-Moliang-Share'); if (is('GET', 1)) return json(await share.list(env.DB, t)); if (is('GET', 3) && b === 'media') return send(await share.file(env, t, c)); }
+    if (a === 'media') { if (is('GET', 2)) { return send(await db.file(b)); } if (is('DELETE', 2)) { await db.detach(b); return json({ ok: true }); } }
     throw new Fail(404, 'not_found');
   }
   return {
     async fetch(req, env) { try { return await route(req, env); } catch (e) { if (e instanceof Fail) return json({ error: e.code, ...e.more }, e.status); console.error(e.name, String(e.message).slice(0, 200)); return json({ error: 'server' }, 500); } },
-    async scheduled(_, env) { if (!env.DB || !env.FILES) return; await ready(env.DB); const now = Date.now(); await env.DB.batch([session.purge(env, now), env.DB.prepare('DELETE FROM logins WHERE expires < ?').bind(now), env.DB.prepare('DELETE FROM events WHERE at < ?').bind(now - 90 * 864e5)]); await sweep(env); }
+    async scheduled(_, env) { if (!env.DB || !env.FILES) return; await ready(env.DB); const now = Date.now(); await env.DB.batch([session.purge(env, now), env.DB.prepare('DELETE FROM logins WHERE expires < ?').bind(now), env.DB.prepare('DELETE FROM shares WHERE expires < ?').bind(now), env.DB.prepare('DELETE FROM events WHERE at < ?').bind(now - 90 * 864e5)]); await sweep(env); }
   };
 }

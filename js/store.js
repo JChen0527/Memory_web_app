@@ -17,13 +17,13 @@ export const held = {
   del: (uid, id) => held1('readwrite', s => s.delete(uid + '/' + id))
 };
 export const seedOf = id => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 6283, 7) / 1000;
-// 送球代碼：內容全部包在字串裡，不經過伺服器
+// 送球代碼：文字全部包在字串裡，不經過伺服器；k 是照片、影片、聲音的鑰匙，用它向後端拿
 export function encodeGift(g) { const b = new TextEncoder().encode(JSON.stringify(g)); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return 'MOLIANG1.' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 export function decodeGift(t, envIds) {
   const m = /MOLIANG1\.([\w-]+)/.exec(t || ''); if (!m) return null;
   try {
     const s = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), g = JSON.parse(new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))));
     if (typeof g.t !== 'string' || !Array.isArray(g.h) || !g.h.length) return null;
-    return { t: g.t.slice(0, 100), n: String(g.n || '').slice(0, 8), f: String(g.f || '').slice(0, 20), m: typeof g.m === 'string' ? g.m.slice(0, 400) : '', s: Number(g.s) || 0, h: g.h.slice(-3).map(([e, d]) => ({ env: envIds.includes(e) ? e : envIds[0], days: Math.min(180, Math.max(0, Number(d) || 0)) })) };
+    return { t: g.t.slice(0, 100), n: String(g.n || '').slice(0, 8), f: String(g.f || '').slice(0, 20), m: typeof g.m === 'string' ? g.m.slice(0, 400) : '', k: /^[\w-]{32}$/.test(g.k) ? g.k : '', s: Number(g.s) || 0, h: g.h.slice(-3).map(([e, d]) => ({ env: envIds.includes(e) ? e : envIds[0], days: Math.min(180, Math.max(0, Number(d) || 0)) })) };
   } catch { return null; }
 }
