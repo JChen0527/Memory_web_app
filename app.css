@@ -166,3 +166,4 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .35s ease,display .35s allo
 #fogCan{margin:0 0 6px}#fogCan p{margin:0;font-size:15px;color:#3c524b}#fogCan div{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:6px}#fogCan button{min-height:44px;max-width:46%;padding:0 14px;border-radius:22px;background:rgba(29,47,42,.12);color:var(--fog);font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media not ((orientation:landscape) and (max-height:520px)){#dFog:has(#fogCan:not([hidden])) #fogBox{height:min(26dvh,220px)}}
 #shelf #today{margin-top:12px;white-space:nowrap}#shelfNav:has(#bPage:not([hidden])) #bAward{display:none}
 #fogPic{object-position:50% 78%}@media(min-width:900px){#dAward{padding-inline:max(var(--g),50% - 400px)}.shelfRow{grid-template-columns:repeat(6,1fr)}}#shelf #today{width:max-content}
+html{-webkit-touch-callout:none}img,video,canvas,a{-webkit-touch-callout:none;-webkit-user-drag:none}
