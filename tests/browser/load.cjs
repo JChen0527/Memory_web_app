@@ -1,0 +1,7 @@
+module.exports = async ({ p, log, ev, wait }) => { // 各畫面閒著不動時還在畫多少（建議優化前後各跑一次）
+  await p.addInitScript(() => { const P = WebGL2RenderingContext.prototype, g = window.__g = { draw: 0, up: 0, mem: 0 }, D = P.drawArrays, S = P.texSubImage2D; P.drawArrays = function (...a) { g.draw++; return D.apply(this, a); }; P.texSubImage2D = function (...a) { g.up++; return S.apply(this, a); };
+    const st = P.texStorage2D; P.texStorage2D = function (t, l, f, w, h) { g.mem += w * h * ({ [0x8814]: 16, [0x881A]: 8 }[f] || 4) * (t === 0x8513 ? 6 : 1) * (l > 1 ? 1.33 : 1); return st.call(this, t, l, f, w, h); }; const s3 = P.texStorage3D; P.texStorage3D = function (t, l, f, w, h, d) { g.mem += w * h * d * ({ [0x8814]: 16, [0x881A]: 8 }[f] || 4) * (l > 1 ? 1.33 : 1); return s3.call(this, t, l, f, w, h, d); }; });
+  await p.reload(); await wait('window.__ok'); await p.waitForTimeout(5000); const m = async n => { await ev('__g.draw=__g.up=0'); await p.waitForTimeout(3000); log(n, await ev("JSON.stringify({draws3s:__g.draw,uploads3s:__g.up})+' '+gl.width+'x'+gl.height")); };
+  await m('home idle'); await p.click('#bSet'); await p.waitForTimeout(500); await m('settings'); await p.goBack(); await p.waitForTimeout(500);
+  await p.click('#bShelf'); await wait("__ml.mode==='room'"); await p.waitForTimeout(6000); await m('shelf idle'); await p.click('#bAward'); await p.waitForTimeout(600); await m('awards (covers everything)'); await p.goBack(); await p.waitForTimeout(500); await p.click('#bCase'); await p.waitForTimeout(800); await m('cards page');
+};
